@@ -214,6 +214,7 @@ struct BrowserZoomOverlayView: View {
                         ZoomMetadataPanel(
                             fileName: selection.selectedFile?.name,
                             exifInfo: zoom.zoomExifInfo,
+                            xmpRating: zoom.zoomXMPRating,
                             image: zoom.zoomImage,
                             isCollapsed: $zoomPresentation.isZoomMetadataCollapsed,
                         )

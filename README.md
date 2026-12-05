@@ -31,6 +31,7 @@ shared infrastructure supports folder access and image loading.
 - Open a zoom overlay with keyboard navigation, pan, and magnification controls.
 - Copy selected original files with **Edit > Copy** or **⌘C**, then paste them into a Finder folder with **⌘V**. Grid view copies all selected files; zoom view copies the displayed file.
 - Display available EXIF details such as camera, lens, exposure, ISO, dimensions, and focus point.
+- Show the star rating or reject written by other editors in XMP, read-only: from `IMG.xmp` or `IMG.ARW.xmp` sidecars for proprietary RAW files, and from embedded XMP in JPEG, TIFF, and DNG. RawBrowse never writes XMP.
 - Prefer matching `.jpg` sidecars for RAW full preview images when present.
 - Download DataComp CLIP before enabling indexing or search.
 - Download Meta SAM 3 for Deep Review.

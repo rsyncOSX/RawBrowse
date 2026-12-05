@@ -32,6 +32,8 @@ final class ZoomModel {
     var zoomImageError: String?
     var zoomImage: CGImage?
     var zoomExifInfo: RawImageMetadata?
+    /// Read-only rating another editor wrote in XMP; RawBrowse never writes it.
+    var zoomXMPRating: XMPRatingInfo?
     var isZoomExifInfoLoaded = false
     private(set) var isApplyingRAW9 = false
     @ObservationIgnored private var renderOperationID = UUID()
@@ -93,6 +95,7 @@ final class ZoomModel {
         }
         zoomImageError = nil
         zoomExifInfo = nil
+        zoomXMPRating = nil
         isZoomExifInfoLoaded = false
         if !preserveViewport {
             presentation.zoomLaunchContext = BrowserZoomLaunchContext(
@@ -127,6 +130,7 @@ final class ZoomModel {
             }
             guard !Task.isCancelled else { return }
             async let exifInfo = imageLoader.metadata(for: selectedFile.url)
+            async let xmpRating = XMPRatingReader.rating(for: selectedFile.url)
             let developRAW = useDevelopedRAW && !SupportedFileType.isRenderedImage(selectedFile.url)
             do {
                 let loadedImage: CGImage?
@@ -169,8 +173,10 @@ final class ZoomModel {
                 zoomImageError = "RAW development failed: \(error.localizedDescription)"
             }
             let loadedExifInfo = await exifInfo
+            let loadedXMPRating = await xmpRating
             guard !Task.isCancelled else { return }
             zoomExifInfo = loadedExifInfo
+            zoomXMPRating = loadedXMPRating
             isZoomExifInfoLoaded = true
         }
     }
@@ -250,6 +256,7 @@ final class ZoomModel {
         displayedRAWRenderSeconds = nil
         zoomImageError = nil
         zoomExifInfo = nil
+        zoomXMPRating = nil
         isZoomExifInfoLoaded = false
         presentation.zoomLaunchContext = .default
     }

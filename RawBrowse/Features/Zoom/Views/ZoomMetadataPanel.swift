@@ -4,6 +4,7 @@ import SwiftUI
 struct ZoomMetadataPanel: View {
     let fileName: String?
     let exifInfo: RawImageMetadata?
+    var xmpRating: XMPRatingInfo?
     let image: CGImage?
     @Binding var isCollapsed: Bool
 
@@ -46,9 +47,24 @@ struct ZoomMetadataPanel: View {
                     }
                 }
 
-                if let exifInfo, !exifInfo.isEmpty {
+                let exifRows = exifInfo?.rows ?? []
+                if xmpRating != nil || !exifRows.isEmpty {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 5) {
-                        ForEach(exifInfo.rows, id: \.0) { label, value in
+                        if let xmpRating {
+                            Text("Rating")
+                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(xmpRating.displayText)
+                                    .foregroundStyle(xmpRating.isReject ? Color.red : Color.primary)
+                                    .accessibilityLabel(xmpRating.accessibilityText)
+                                Text(xmpRating.sourceText)
+                                    .foregroundStyle(.tertiary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+                            .help("Read-only rating from \(xmpRating.sourceText). RawBrowse does not change XMP.")
+                        }
+                        ForEach(exifRows, id: \.0) { label, value in
                             Text(label)
                                 .foregroundStyle(.secondary)
                             Text(value)
