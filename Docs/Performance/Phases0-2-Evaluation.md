@@ -4,7 +4,7 @@
 
 ## Evidence identity
 
-Source: `828c40c91b6e5a07c58b219e14294baaf99c9762`; worktree was clean before this investigation. Additions are this report, the linked evidence, the measurement script and updates.md. Xcode 27.1 (27A9275); macOS 27.2 (26B123). Project uses Swift 6, complete strict concurrency, MainActor default isolation and approachable concurrency. The standalone production-delegate diagnostic uses Swift 6 and `-O`; it is not the Release application executable.
+Source: `828c40c91b6e5a07c58b219e14294baaf99c9762`; worktree was clean before this investigation. Additions are this report, the linked evidence, the measurement script and the performance log (now [README.md](README.md)). Xcode 27.1 (27A9275); macOS 27.2 (26B123). Project uses Swift 6, complete strict concurrency, MainActor default isolation and approachable concurrency. The standalone production-delegate diagnostic uses Swift 6 and `-O`; it is not the Release application executable.
 
 Resolved dependencies remain pinned by `RawBrowse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`: RawParserKit 1.3.2 (`07801a34a82d7720d301a80724c36a5b8c9f1d6c`), PhotoAIKit 1.0.0 (`4b85056e6c2603b5e382987710ca2f16f4c5c155`), RawCullCore 1.1.2 (`d25a51e65ad32a82bf82f86fa0ec07d6e14498e9`). Other dependencies are recorded in that resolved file. No package update was attempted.
 
@@ -90,7 +90,7 @@ Application validation commands (all use `-onlyUsePackageVersionsFromResolvedFil
 
 - Focused: `xcodebuild test -project RawBrowse.xcodeproj -scheme RawBrowse -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile -only-testing:RawBrowseTests/AIModelDownloadTests -only-testing:RawBrowseTests/GitHubAIModelDownloadTests -only-testing:RawBrowseTests/FeatureOwnershipTests`
 - Full suite: `xcodebuild test -project RawBrowse.xcodeproj -scheme RawBrowse -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile`
-- Release: the local Release build command in updates.md. **BUILD SUCCEEDED**.
+- Release: the local Release build command in the performance log ([README.md](README.md)). **BUILD SUCCEEDED**.
 
 Transient command logs: `/tmp/rawbrowse-download-tests.log`, `/tmp/rawbrowse-full-tests.log` and `/tmp/rawbrowse-release-build.log`. These are local diagnostics, not durable evidence archives. Test result bundles are managed by Xcode in DerivedData.
 

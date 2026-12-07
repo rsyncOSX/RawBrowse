@@ -4,152 +4,192 @@
 [![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](https://www.swift.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](Licence.MD)
 
+RawBrowse is a fast, private photo browser for macOS. It shows RAW files, including Sony ARW and DNG, as well as JPEG, TIFF and PNG, and helps you find and pick the best shots with AI that runs entirely on your Mac:
 
-RawBrowse is a macOS SwiftUI photo browser with local CLIP indexing, semantic search, and SAM 3 subject review. It browses JPEG, PNG, TIFF, and the RAW formats recognized by RawParserKit, including Sony ARW and DNG. Local AI features provide recursive semantic search, visual similarity, and subject sharpness review.
+- **Browse** your home folder and disks straight from the sidebar, with thumbnails, a full-screen zoom view, EXIF data, focus points and histograms.
+- **Search** your photos by describing them ("a heron landing on water") or find visually similar shots, using a local CLIP model.
+- **Pick the sharpest frame** in a burst with Deep Review, which uses Meta's SAM 3 to find the subject and measure its detail.
+- **Edit RAW files** non-destructively with Apple's RAW 9 decoder and export to common formats.
 
-## Source organization
+RawBrowse never changes your original photos and never uploads them.
 
-`RawBrowse/Main` contains the app entry points, scene dependency injection,
-and the browser composition root. `RawBrowse/Features` groups browser,
-zoom, RAW9, AI, downloads, and settings code with their views.
-`RawBrowse/Infrastructure` holds shared image loading, access leases,
-concurrency helpers, and logging. Each feature owns its state and presentation;
-shared infrastructure supports folder access and image loading.
+## Contents
+
+- [Requirements](#requirements)
+- [Getting started](#getting-started)
+- [Sandboxed by design](#sandboxed-by-design)
+- [Browsing and viewing](#browsing-and-viewing)
+- [RAW 9 editing and export](#raw-9-editing-and-export)
+- [AI features](#ai-features)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Where RawBrowse stores data](#where-rawbrowse-stores-data)
+- [Privacy policy](#privacy-policy)
+- [Building from source](#building-from-source)
+- [Documentation](#documentation)
+- [Swift package dependencies](#swift-package-dependencies)
+- [Project layout](#project-layout)
 
 ## Requirements
 
 - macOS 27 or later
-- **Apple Silicon** (M-series) only
+- A Mac with Apple silicon (M-series)
 - Xcode 27 and Swift 6 to build from source
-- AI features require the corresponding downloaded Core AI model bundle; folder browsing does not require AI models.
+- The AI features need their model downloaded once (see [AI models](#ai-models)). Browsing, viewing and editing work without them.
 
-## Features
+## Getting started
 
-- Add local folders through the macOS folder picker.
-- Browse your home folder and mounted disks in the sidebar, drilling down with the arrows; no folder needs to be opened first. RawBrowse asks once for access to Home and to each disk, as the macOS sandbox requires. Keep frequently used folders under **Favorites** (right-click a folder and choose **Add to Favorites**).
-- Generate in-memory thumbnails for supported RAW files, including Sony ARW and DNG, as well as JPEG, TIFF, and PNG files.
-- Open a zoom overlay with keyboard navigation, pan, and magnification controls.
-- Copy selected original files with **Edit > Copy** or **⌘C**, then paste them into a Finder folder with **⌘V**. Grid view copies all selected files; zoom view copies the displayed file.
-- Display available EXIF details such as camera, lens, exposure, ISO, dimensions, and focus point.
-- Show the star rating or reject written by other editors in XMP, read-only: from `IMG.xmp` or `IMG.ARW.xmp` sidecars for proprietary RAW files, and from embedded XMP in JPEG, TIFF, and DNG. RawBrowse never writes XMP.
-- Prefer matching `.jpg` sidecars for RAW full preview images when present.
-- Download DataComp CLIP before enabling indexing or search.
-- Download Meta SAM 3 for Deep Review.
-- Select an indexed image and use **Find Similar** to rank its nearest visual neighbors.
-- Recursively and incrementally index any folder into its hidden `.clipbench` directory. An index covers its folder and every subfolder.
-- Search locally with natural-language descriptions and show thumbnail/path results.
-- Adjust the semantic result limit in steps of ten (default 50, range 10–500).
-- Enrich SAM 3 Deep Review with CLIP subject labels, EXIF autofocus points, and a PhotoAnalysisKit focus score that Automatic scope uses to pick the sharpest frames of a burst.
-- Choose Automatic, Fast, or Full scope when running SAM 3 Deep Review over a selection.
+1. Open RawBrowse. The sidebar shows two sections:
+   - **Locations**: your home folder and every connected disk. Disks appear and disappear as you connect and eject them.
+   - **Favorites**: folders you use often.
+2. Click the arrow next to your home folder. The first time, RawBrowse asks for permission with a standard macOS Open panel that is already pointing at the folder. Click **Allow Access**. Do this once for Home and once for each disk; RawBrowse remembers the permission.
+3. Use the arrows to open folders. Each folder shows how many photos it contains. Select a folder to see its photos as thumbnails.
+4. To keep a folder one click away, right-click it and choose **Add to Favorites**. Right-click a favorite to remove it.
 
-## AI models and settings
+There is no "open folder" step: everything starts from the sidebar.
 
-Open **RawBrowse > Settings > AI Models** to check model availability and open **Download AI Models**. CLIP and SAM 3 download from [rsyncOSX/AI-models](https://github.com/rsyncOSX/AI-models), using `manifest.json` on the `main` branch. If the repository or manifest is unavailable, the app reports that models have not been published.
+## Sandboxed by design
 
-Downloaded models are stored under `Application Support/RawBrowse/AI-models/clip-datacomp` and `sam3`. Each file is checked against its manifest byte count and SHA-256 before installation. SAM 3 requires acceptance of the bundled SAM licence. Downloads support progress, cancellation, retry, removal, and Show in Finder. See [model publishing instructions](ModelAssets/README.md) and the [conversion and publication workbook](Docs/aimodelsdownload.md).
+RawBrowse runs in the macOS **App Sandbox**. The sandbox is a set of walls macOS puts around an app: a sandboxed app can only read and write the files and folders you have explicitly given it, can't see other apps' data, and can only use the system features it declared in advance.
 
-The AI workspace offers CLIP semantic search and Find Similar, plus SAM 3 Subject Detail review. The semantic result limit is available in AI Models settings.
+RawBrowse declares only what it needs:
 
-**CLIP Indexes** lists the indexes in the loaded folder tree and checks, updates, or rebuilds them; **Memory** and **Cache** configure image memory and disk caching. **Images** selects 8-bit or 16-bit RAW 9 previews.
+| Permission | Why RawBrowse needs it |
+|---|---|
+| Files you choose (read and write) | Read your photos, and write edit sidecars, exports and search indexes in folders you allow. |
+| Remember your choices (security-scoped bookmarks) | Keep access to Home, disks and favorites between launches, so you only allow each place once. |
+| Outgoing network connections | Download the optional AI models from GitHub. Nothing is uploaded. |
 
-## CLIP workflow
+Why this matters:
 
-1. Open **RawBrowse > Settings > AI Models**.
-2. Open **Download AI Models**, download DataComp CLIP, and wait for it to report **Installed**. Managed models are used automatically.
-3. Select a folder in the sidebar. Each folder row shows its index status: its own index (green when up to date, amber with a count of new images when an update is due), a check when an index in a folder above covers it, or **No index** on a favorite that nothing covers.
-4. Use the index panel at the bottom of the sidebar. When an index covers the folder, the panel names it and offers **Update Index** or **Rebuild Index** when needed. When nothing covers it, choose **Create Index Here**, or index the whole favorite it belongs to. **Settings > CLIP Indexes** offers the same actions for every index in the loaded tree. Indexing never starts automatically.
-5. Open **Workspace > AI Workspace** (⌘2), enter a description, and choose **Search Images**.
-6. Inspect results in the image browser. Select an indexed image and choose **Find Similar** in the AI workspace to search by visual similarity.
+- **Your photos stay yours.** RawBrowse can't read anything you haven't allowed, so a bug or a malicious file can't reach your documents, mail or other apps' data.
+- **You stay in control.** Access is granted through a standard macOS panel that RawBrowse can't fake or skip. You can revoke everything from the trash button at the bottom of the sidebar (**Forget Favorites and Folder Access**); RawBrowse then asks again.
+- **AI stays on your Mac.** Models, indexes and analysis results stay inside the app's container or next to your photos. The only network access is downloading models, and those files are checked against published SHA-256 checksums before use.
+- **It's what the Mac App Store requires.** Keeping the sandbox means RawBrowse can be distributed through the App Store as well as GitHub.
 
-CLIP indexing currently includes JPEG, PNG, HEIC/HEIF, TIFF, and Sony ARW files. This list is narrower than the RAW formats available in the image browser.
+This is why RawBrowse asks once for your home folder and for each disk, instead of reading everything on its own.
 
-RawBrowse stores one model-specific index at `.clipbench/clip-<model-hash>.clipindex` inside the indexed folder. An index covers that folder and all its subfolders, and search and **Find Similar** use the nearest index at or above the selected folder.
+## Browsing and viewing
 
-Each folder is covered by one index. Indexing a folder whose subfolders hold their own indexes asks first, then absorbs them: their embeddings are reused for unchanged images, and once the new index is saved their `.clipbench` folders are moved to the Trash. Cancelling keeps them. Indexing does not modify source photographs. Model inference, embeddings, and search stay on the Mac.
+- **Grid**: thumbnails for every supported file in the selected folder. Select with click, ⌘-click and ⇧-click, or the arrow keys.
+- **Zoom**: press Return to open the selected photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A).
+- **Metadata**: camera, lens, exposure, ISO, dimensions and focus point.
+- **Ratings**: star ratings and rejects written by other editors are shown read-only, from `IMG.xmp` or `IMG.ARW.xmp` sidecars and from XMP embedded in JPEG, TIFF and DNG. RawBrowse never writes XMP.
+- **JPEG sidecars**: when a RAW file has a matching `.jpg` next to it, that JPEG is used for the full preview.
+- **Copy**: **Edit › Copy** (⌘C) copies the selected originals (or the photo shown in zoom) so you can paste them in Finder.
+- **Close-ups**: inspect manual close-ups, detected faces and animal landmarks across the selected photos.
+- **Refresh**: **Workspace › Refresh Folder** (⇧⌘R) rescans the folder after changes on disk.
+
+Thumbnails and previews are cached in memory and on disk for speed. **Settings › Memory** and **Settings › Cache** control the cache sizes and let you clear them.
 
 ## RAW 9 editing and export
 
-In zoom view, switch from **JPG** to **RAW 9** when the installed Core Image decoder supports the photo. Adjust white balance, exposure, noise reduction, sharpness, detail contrast, overall contrast, saturation, vibrance, shadows, and tone, or apply a crop. You can copy and paste adjustments between supported photos.
+In zoom view, switch from **JPG** to **RAW 9** when Apple's RAW decoder supports the camera. Adjust white balance, exposure, noise reduction, sharpness, detail contrast, contrast, saturation, vibrance, shadows and tone, straighten, or crop. Copy and paste adjustments between photos.
 
-Exposure spans −5 to +5 stops. Noise reduction and detail contrast use the decoder's available range around each photo's default. Sharpness runs from 0 to 1 and starts at the photo's decoder default. Overall contrast and saturation run from 0 to 2 (neutral at 1); vibrance runs from −1 to +1 (neutral at 0).
+- Exposure spans −5 to +5 stops. Noise reduction and detail contrast use the decoder's range around each photo's default. Sharpness runs from 0 to 1. Contrast and saturation run from 0 to 2 (neutral at 1); vibrance from −1 to +1 (neutral at 0).
+- Previews render at your display's resolution; zooming in renders at full resolution. **Settings › Images** chooses 8-bit or 16-bit previews.
+- Adjustments are saved automatically next to the original as `<original filename>.rawcull-raw9.json`. The RAW file itself never changes.
+- **Export** writes any format ImageIO supports on your Mac, plus 10-bit HEIF and OpenEXR, always at full resolution. Exports keep EXIF, camera, lens and GPS data where the format allows, update dimensions and orientation, and leave out proprietary MakerNotes. Exports run in a queue and keep going when you move to another photo or close zoom.
 
-Exports preserve supported capture metadata, including EXIF, camera/lens information, and GPS where the output format supports it. Dimensions and orientation are updated for the rendered image; proprietary MakerNotes are omitted.
+## AI features
 
-Fit-to-window RAW 9 previews apply your adjustments at the display’s pixel resolution. Zooming in requests full-resolution processing for detail inspection; exports always use full resolution.
+All AI runs on your Mac with Apple's Core AI.
 
-Adjustments are saved automatically beside the original as `<original filename>.rawcull-raw9.json`; the original RAW file stays unchanged. These app-specific sidecars are separate from XMP files used by other editors. **Settings > Images** controls preview bit depth without changing saved adjustments.
+### AI models
 
-The **Export** menu offers the writable ImageIO formats available on the Mac, plus HEIF (10-bit) and OpenEXR. Exports run in a queue and continue after navigating to another photo or closing zoom.
+Open **RawBrowse › Settings › AI Models**, then **Download AI Models**:
+
+| Model | Used for | Notes |
+|---|---|---|
+| DataComp CLIP | Text search, Find Similar, subject labels for Deep Review | |
+| Meta SAM 3 | Deep Review subject masks | Requires accepting the SAM licence first |
+
+Models download from [rsyncOSX/AI-models](https://github.com/rsyncOSX/AI-models) using its `manifest.json`. Every file is checked against the manifest's size and SHA-256 before the model is installed. Downloads show progress and can be cancelled, retried, removed and shown in Finder. If the manifest isn't published, the app says so.
+
+### Search with CLIP
+
+CLIP search needs an index. An index is stored in a hidden `.clipbench` folder inside the folder you index, and covers that folder and all its subfolders.
+
+1. Select a photo folder. Its sidebar row shows its index status:
+   - green **CLIP**: the folder has an up-to-date index;
+   - amber **CLIP · N new**: N photos were added or changed since indexing;
+   - a green check: an index in a folder above covers it;
+   - dashed **No index**: a favorite that no index covers.
+2. Use the panel at the bottom of the sidebar: **Create Index Here**, **Update Index** or **Rebuild Index**. Indexing never starts by itself. Home and whole disks can't be indexed; choose a photo folder inside them.
+3. Open **Workspace › AI Workspace** (⌘2), describe what you're looking for and choose **Search Images**. Results replace the grid until you clear them.
+4. Select a photo and choose **Find Similar** to rank visually similar photos.
+
+Each folder is covered by one index. If you index a folder whose subfolders already have their own indexes, RawBrowse asks first, reuses their work for photos that haven't changed, and moves the old `.clipbench` folders to the Trash once the new index is saved. Cancelling leaves them as they were.
+
+**Settings › CLIP Indexes** lists every index in the folders loaded in the sidebar and can check, update or rebuild any of them. The search result limit (10–500, default 50) is in **Settings › AI Models**.
+
+CLIP indexing currently covers JPEG, PNG, HEIC/HEIF, TIFF and Sony ARW, which is fewer formats than the browser shows.
+
+### Deep Review
+
+Select a burst of similar photos and choose **Review Selection**. Deep Review:
+
+1. measures the sharpness of each frame with PhotoAnalysisKit, using the camera's autofocus point and ISO;
+2. labels the subject with CLIP (bird, person, animal, …);
+3. finds the subject with SAM 3 and measures the detail inside it;
+4. ranks the frames and says how confident it is.
+
+**Automatic** reviews the 12 sharpest frames, **Fast** the first 8 and **Full** all of them. Presets aim at the whole subject or at the head or face.
 
 ## Keyboard shortcuts
 
-| Context | Shortcut | Action |
+| Where | Shortcut | Action |
 |---|---|---|
-| Workspace | ⌘1 / ⌘2 | Open Image Browser / AI Workspace |
-| Grid | Arrow keys / N / P | Change selection |
-| Grid | Return | Open selected image in zoom |
-| Grid / Zoom | ⌘C | Copy selected originals / displayed original for pasting in Finder |
-| Zoom | Arrow keys | Show next / previous image |
-| Zoom | P / p | Toggle image-only preview in JPG or RAW; zoom and pan stay active |
-| Zoom | E | Toggle histogram and EXIF |
-| Zoom | A | Toggle autofocus point |
+| Anywhere | ⌘1 / ⌘2 | Image Browser / AI Workspace |
+| Anywhere | ⇧⌘R | Refresh folder |
+| Sidebar | ↑ ↓ / ← → | Move between folders / collapse and expand |
+| Grid | Arrow keys, N, P | Change selection |
+| Grid | Return | Open in zoom |
+| Grid, Zoom | ⌘C | Copy originals for pasting in Finder |
+| Zoom | Arrow keys | Next / previous photo |
+| Zoom | P | Image-only view (zoom and pan stay active) |
+| Zoom | E | Histogram and EXIF |
+| Zoom | A | Autofocus point |
 | Zoom | + / − | Zoom in / out |
 | Zoom | Esc | Close zoom |
 
-## Privacy Policy
+## Where RawBrowse stores data
+
+| What | Where |
+|---|---|
+| Settings, favorites and folder access | `~/Library/Containers/no.blogspot.RawBrowse/Data/Library/Application Support/RawBrowse/` |
+| AI models | Same folder, under `AI-models/` |
+| Thumbnail, preview and mask caches | `~/Library/Containers/no.blogspot.RawBrowse/Data/Library/Caches/RawBrowse/` |
+| CLIP indexes | A hidden `.clipbench` folder inside each indexed folder |
+| RAW 9 adjustments | `<photo>.rawcull-raw9.json` next to each edited photo |
+| Exports | Wherever you save them |
+
+## Privacy policy
 
 Effective date: October 1, 2026.
 
-RawBrowse processes your photographs on your Mac. The app does not collect or transmit your photographs, image metadata, search queries, prompts, embeddings, or AI assessments to the developer. It does not include advertising, tracking, or analytics services, and does not require an account.
+RawBrowse processes your photographs on your Mac. The app does not collect or transmit your photographs, image metadata, search queries, prompts, embeddings or AI assessments to the developer. It does not include advertising, tracking or analytics, and does not require an account.
 
 ### Local access and storage
 
-The app accesses folders and files you select through macOS permissions. It reads photographs and their metadata to provide previews, search, and local AI analysis. CLIP and SAM 3 model inference runs locally; photographs and prompts are not uploaded for AI processing.
+RawBrowse runs in the macOS App Sandbox and can only access folders you allow through macOS permission panels. It reads photographs and their metadata to show previews, search and run local AI analysis. CLIP and SAM 3 run locally; photographs and prompts are not uploaded for AI processing.
 
-App settings, remembered folder access, image caches, and downloaded models are stored locally. RAW 9 edits are stored in JSON sidecars beside the original photographs, and exports are saved to locations you choose. Semantic indexes are stored in the hidden `.clipbench` directory inside the folder you index and may contain image paths and embeddings. These files remain until you remove them or use the applicable cleanup controls.
+App settings, remembered folder access, image caches and downloaded models are stored locally. RAW 9 edits are stored in JSON sidecars next to the original photographs, and exports are saved where you choose. Search indexes are stored in the hidden `.clipbench` folder inside each indexed folder and may contain image paths and embeddings. These files remain until you remove them or use the cleanup controls.
 
-You can clear image caches in **Settings > Cache**, remove managed models through **Download AI Models**, and delete `.clipbench` directories in Finder. Removing the app does not automatically remove indexes, RAW 9 sidecars, or exports from your photo folders. You control any copying, backup, or synchronization of those folders through other software.
+You can clear image caches in **Settings › Cache**, remove models in **Download AI Models**, forget favorites and folder access from the sidebar, and delete `.clipbench` folders in Finder. Removing the app does not remove indexes, RAW 9 sidecars or exports from your photo folders. You control any copying, backup or synchronisation of those folders with other software.
 
 ### Downloads and external links
 
 Optional AI models are downloaded from GitHub, subject to its [Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement). Model downloads do not upload photographs or prompts.
 
-If you open an external model card, licence, or other website link, your browser connects to that website, whose privacy policy applies.
+If you open an external model card, licence or other link, your browser connects to that website, whose privacy policy applies.
 
 ### Contact and changes
 
-For privacy questions, contact the developer through the [RawBrowse issue tracker](https://github.com/rsyncOSX/RawBrowse/issues). Issues are public; do not include private photographs or other sensitive information. Any information you choose to submit there is handled by GitHub under its [Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement).
+For privacy questions, contact the developer through the [RawBrowse issue tracker](https://github.com/rsyncOSX/RawBrowse/issues). Issues are public; do not include private photographs or other sensitive information. Information you submit there is handled by GitHub under its [Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-privacy-statement).
 
 This policy will be updated if the app's privacy practices change, with the effective date revised above.
 
-## Swift package dependencies
-
-Requirements are pinned to exact versions or revisions in the Xcode project and recorded in `RawBrowse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`. Revision-pinned dependencies are shown with their complete commit.
-
-| Package (resolved identity) | Resolved pin | Responsibility | Main APIs/products used by RawBrowse |
-|---|---:|---|---|
-| [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) (`photoaikit`) | revision `7f9adfcd69661c6bae4a640c16a4056dfc7393df` | Core AI model discovery and validation, CLIP inference, embedding artifacts, multi-object SAM 3 masks, and AI workflow contracts | `CoreAICLIPProvider`, `CoreAISAM3Provider`, `PhotoAIContracts`, `PhotoAIWorkflows` |
-| [RawParserKit](https://github.com/rsyncOSX/RawParserKit) (`rawparserkit`) | `1.3.3` | RAW metadata, embedded previews, thumbnails, focus-point metadata, and supported-format handling, including Sony ARW and DNG | `RawImageLoader`, `BrowserExifInfo`, `RawFocusPoint` |
-| [RawCullCore](https://github.com/rsyncOSX/RawCullCore) (`rawcullcore`) | `1.1.2` | Shared image-analysis utilities | `HistogramCalculator.normalizedLuminanceHistogram` |
-
-The Xcode target also links PhotoAIKit's `CoreAIEfficientSAMBackend`, `CoreAISAM3Backend`, `PhotoAIStorage`, and `VisionFeaturePrintBackend` products. Deep Review uses the SAM 3 backend's composited semantic mask, which includes every object matching the selected prompt.
-
-Resolved transitive dependencies are recorded here as build inputs even though RawBrowse does not import their products directly:
-
-| Resolved identity | Resolved pin | Role in the package graph |
-|---|---:|---|
-| `coreai-models` | revision `1953c4f90ba0214c1abc7bebcb9be5107e329a46` | Apple Core AI model and conversion support reached through PhotoAIKit |
-| `eventsource` | `1.5.1` | Server-sent-event transport used by transitive model tooling |
-| `swift-asn1` | `1.7.3` | ASN.1 support reached through the cryptography stack |
-| `swift-collections` | `1.7.2` | Collection data structures used by transitive packages |
-| `swift-crypto` | `4.5.2` | Cryptographic primitives used by transitive packages |
-| `swift-huggingface` | `0.13.0` | Hugging Face model download and metadata support used by model tooling |
-| `swift-jinja` | `2.5.1` | Prompt-template rendering used by model tooling |
-| `swift-transformers` | `1.3.4` | Tokenizer and transformer support used by the AI package graph |
-| `xgrammar` | `0.2.2` | Grammar-constrained generation support used by Core AI language models |
-| `yyjson` | `0.12.0` | C JSON engine used by transitive model tooling |
-
-## Development
+## Building from source
 
 Open the project in Xcode:
 
@@ -163,44 +203,78 @@ Build from the command line:
 xcodebuild -project RawBrowse.xcodeproj -scheme RawBrowse -destination 'platform=macOS,arch=arm64' -onlyUsePackageVersionsFromResolvedFile build
 ```
 
-Create a Release archive and a signed app for local testing:
+Run the tests:
+
+```sh
+make test-full
+```
+
+`make test-smoke` runs only the CLIP feature tests.
+
+Create a Release archive and a development-signed app for local testing:
 
 ```sh
 make archive
 open build/RawBrowse.app
 ```
 
-The archive is written to `build/RawBrowse.xcarchive`. Its development-signed app is copied to `build/RawBrowse.app`; this target does not export an App Store installer or notarize the app.
-
-Create a local debug archive:
+Create a debug archive:
 
 ```sh
 make debug
 ```
 
-Run the test suite:
+### Releases
 
-```sh
-make test-full
-```
+`make build` archives, signs with Developer ID, notarizes, staples and packages a DMG for GitHub releases. Configure your signing identities and notary credentials first. Export options for App Store Connect are in `exportOptionsAppStore.plist`.
 
-### GitHub distribution
+AI models are published separately from app releases, and no model files are checked in. See [ModelAssets/README.md](ModelAssets/README.md) for how to publish models and their manifest.
 
-RawBrowse is intended for GitHub distribution. Use Developer ID signing and notarization for downloadable releases. `make build` provides the existing archive, signature verification, notarization, and DMG workflow; configure your signing identities and notary credentials before running it.
+## Documentation
 
-AI model publication is separate from app releases. No model binaries are checked in. See the [conversion and publication workbook](Docs/aimodelsdownload.md) for preparing complete runtime bundles and a GitHub download manifest.
+- [Architecture](Docs/ARCHITECTURE.md): how RawBrowse works inside, for developers.
+- [Documentation index](Docs/README.md): performance reports and archived design notes.
+- [Model publishing](ModelAssets/README.md): preparing and publishing AI model files.
 
-## Project Layout
+## Swift package dependencies
 
-- `RawBrowse/` — SwiftUI app source and bundled verified licence texts in `Resources/`.
-- `RawBrowseTests/` — Browser, AI feature, download catalog, and licence acceptance tests.
-- `RawBrowse.xcodeproj/` — Xcode project, schemes, and Swift package resolution files.
-- `RawBrowse-Info.plist` — App metadata.
-- `RawBrowse.entitlements` — App sandbox, user-selected file access, and outgoing model-download network access.
-- `RawBrowseicon.icon/` — Icon Composer app icon bundle.
-- `Assets.xcassets/` — Shared asset catalog.
-- `ModelAssets/` — Pack manifest template, notices, historical provenance, and release setup instructions.
-- `Makefile` — Build, test, archive, and export automation.
-- `exportOptionsDeveloperID.plist` — Developer ID archive export settings.
-- `exportOptionsAppStore.plist` and `exportOptions.plist` — App Store Connect archive export settings.
-- `exportOptionsDebug.plist` — Local debug archive export settings.
+Packages are pinned to exact versions in the Xcode project. Resolved revisions are recorded in `RawBrowse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`.
+
+| Package | Version | Used for |
+|---|---:|---|
+| [RawParserKit](https://github.com/rsyncOSX/RawParserKit) | 1.3.3 | RAW formats, thumbnails, embedded previews, metadata and focus points |
+| [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) | 3.1.0 | Core AI CLIP and SAM 3, embeddings, subject masks and workflow contracts |
+| [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.2 | Sharpness measurement for Deep Review |
+| [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.5 | Close-ups, detected faces and animal landmarks |
+| [RawCullCore](https://github.com/rsyncOSX/RawCullCore) | 1.1.5 | Luminance histogram |
+
+These packages are pulled in indirectly through PhotoAIKit:
+
+| Package | Version | Role |
+|---|---:|---|
+| `coreai-models` | 1.0.0 | Apple Core AI model support |
+| `swift-transformers` | 1.4.0 | Tokenizers and transformer support |
+| `swift-huggingface` | 1.0.1 | Model metadata and download support |
+| `swift-jinja` | 3.2.1 | Prompt templates |
+| `xgrammar` | 0.2.2 | Constrained generation for Core AI language models |
+| `yyjson` | 0.13.0 | JSON parsing |
+| `swift-crypto` | 4.5.2 | Cryptography |
+| `swift-asn1` | 1.7.4 | ASN.1 support for cryptography |
+| `swift-collections` | 1.7.6 | Collection types |
+| `eventsource` | 1.6.0 | Server-sent events |
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `RawBrowse/Main` | App entry point, menus, quit handling and the composition root |
+| `RawBrowse/Features` | One folder per feature (Browser, Zoom, RAW9, CLIP, DeepReview, CloseUps, ModelDownloads, Settings, About), each with its model and views |
+| `RawBrowse/Infrastructure` | Image loading and caches, folder access, concurrency helpers, logging |
+| `RawBrowse/Resources` | Bundled, checksum-verified model licences |
+| `RawBrowseTests` | Swift Testing suites |
+| `Docs` | Architecture, performance reports and archived design notes |
+| `ModelAssets` | Model manifest template, notices and publishing instructions |
+| `Scripts` | Release script and performance-measurement helpers |
+| `RawBrowse.entitlements` | Sandbox entitlements |
+| `Makefile` | Build, test, archive and release automation |
+| `exportOptions*.plist` | Archive export settings (Developer ID, App Store Connect, debug) |

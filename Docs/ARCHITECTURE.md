@@ -1,0 +1,780 @@
+# RawBrowse architecture
+
+This document explains how RawBrowse works internally: how the app is put together, who owns which state, how a folder becomes a grid of thumbnails, how CLIP search and SAM 3 Deep Review run, and where everything is stored. It is written for developers who want to change the app. File paths are relative to the repository root.
+
+Last reviewed for version 1.1.8 (December 2026).
+
+## Contents
+
+1. [Overview](#1-overview)
+2. [Source layout](#2-source-layout)
+3. [App lifecycle](#3-app-lifecycle)
+4. [Composition root and state ownership](#4-composition-root-and-state-ownership)
+5. [Concurrency model](#5-concurrency-model)
+6. [Sandbox and folder access](#6-sandbox-and-folder-access)
+7. [Sidebar and folder tree](#7-sidebar-and-folder-tree)
+8. [Browsing pipeline: folders, files and thumbnails](#8-browsing-pipeline-folders-files-and-thumbnails)
+9. [Image caches](#9-image-caches)
+10. [Selection and Zoom](#10-selection-and-zoom)
+11. [RAW 9 editing and export](#11-raw-9-editing-and-export)
+12. [CLIP indexing and search](#12-clip-indexing-and-search)
+13. [SAM 3 Deep Review](#13-sam-3-deep-review)
+14. [Close-ups](#14-close-ups)
+15. [AI model downloads](#15-ai-model-downloads)
+16. [Settings and persisted data](#16-settings-and-persisted-data)
+17. [Diagnostics](#17-diagnostics)
+18. [Testing](#18-testing)
+19. [Package dependencies](#19-package-dependencies)
+20. [Extending RawBrowse](#20-extending-rawbrowse)
+
+---
+
+## 1. Overview
+
+RawBrowse is a sandboxed macOS SwiftUI app (Swift 6, macOS 27, Apple Silicon). It has four layers:
+
+- **Scenes and views**: the main browser window, the AI Workspace window, Settings and About.
+- **Feature models**: `@Observable @MainActor` classes, one per feature, that own state and coordinate work.
+- **Infrastructure**: shared actors for image loading, caching, folder access and task ownership.
+- **Swift packages**: RAW parsing, Core AI inference (CLIP, SAM 3), image analysis and close-up evidence.
+
+```mermaid
+flowchart TB
+    subgraph Scenes["Scenes (SwiftUI)"]
+        Main["Main window<br/>FileBrowserView"]
+        AIW["AI Workspace window<br/>BrowserAIWorkspaceView"]
+        Set["Settings<br/>SettingsView"]
+    end
+
+    Root["FileBrowserViewModel<br/>(composition root)"]
+
+    subgraph Features["Feature models (@MainActor)"]
+        Catalog["CatalogStore"]
+        Sidebar["SidebarPresentationModel"]
+        Contents["BrowserContentsModel"]
+        Selection["SelectionModel"]
+        Zoom["ZoomModel"]
+        RAW9["RAW9EditingSession"]
+        CLIP["CLIPFeatureModel"]
+        Deep["DeepReviewModel"]
+        Downloads["ModelDownloadsModel"]
+        Settings["SettingsModel"]
+    end
+
+    subgraph Infra["Infrastructure (actors)"]
+        Loader["BrowserImageLoader"]
+        Caches["Memory and disk caches"]
+        Access["CatalogAccess / CatalogAccessLease"]
+        Runner["LatestTaskRunner"]
+    end
+
+    subgraph Packages["Swift packages"]
+        RPK["RawParserKit"]
+        PAI["PhotoAIKit<br/>(CLIP, SAM 3)"]
+        PAK["PhotoAnalysisKit"]
+        PEK["PhotoEvidenceKit"]
+        RCC["RawCullCore"]
+    end
+
+    Scenes -->|"environment"| Root
+    Root --> Features
+    Features --> Infra
+    Loader --> RPK
+    Loader --> Caches
+    CLIP --> PAI
+    Deep --> PAI
+    Deep --> PAK
+    Zoom --> PEK
+    Main --> RCC
+```
+
+Everything runs on the Mac. The only network access is the optional download of AI model files from GitHub.
+
+## 2. Source layout
+
+| Folder | Contents |
+|---|---|
+| `RawBrowse/Main` | App entry point (`RawBrowseApp`), `AppDelegate` (quit handling), menu commands, the composition root `FileBrowserViewModel`, and `BrowserWorkspaceEnvironment`, which injects every model into a scene. |
+| `RawBrowse/Features/Browser` | Folder tree, file list, grid, selection, histogram, sidebar and the remembered-folder store. |
+| `RawBrowse/Features/Browser/Sidebar` | Sidebar view and rows, Favorites/Locations rows, Home and disk discovery, the access panel, CLIP badges and the index panel. |
+| `RawBrowse/Features/Zoom` | Zoom overlay, focus-point markers, metadata panel, XMP rating reader. |
+| `RawBrowse/Features/RAW9` | RAW 9 adjustments, preview renderer, sidecar store, crop editor and export queue. |
+| `RawBrowse/Features/CLIP` | CLIP model loading, index files, index scope, indexing, semantic and similarity search. |
+| `RawBrowse/Features/DeepReview` | SAM 3 Deep Review: runtime, controller, pipeline, sharpness and subject-detail scoring, sheet UI. |
+| `RawBrowse/Features/CloseUps` | Adapters between the browser and PhotoEvidenceKit's close-up, face and landmark views. |
+| `RawBrowse/Features/ModelDownloads` | Model catalog, GitHub manifest download service, licence acceptance, download UI. |
+| `RawBrowse/Features/Settings` | `BrowserSettings`, persistence, memory diagnostics and the Settings tabs. |
+| `RawBrowse/Features/About` | About window. |
+| `RawBrowse/Infrastructure/CatalogAccess` | Security-scoped access sessions and leases; URL hierarchy helpers. |
+| `RawBrowse/Infrastructure/ImageLoading` | `BrowserImageLoader`, memory and disk caches, cache eviction policy. |
+| `RawBrowse/Infrastructure/Concurrency` | `LatestTaskRunner`. |
+| `RawBrowse/Infrastructure/Logging` | Opt-in performance log and `Logger.process`. |
+| `RawBrowse/Resources` | Bundled, checksum-verified model licence texts. |
+| `RawBrowseTests` | Swift Testing suites (see [Testing](#18-testing)). |
+| `Scripts` | Release script and performance-experiment helpers. |
+| `ModelAssets` | Model manifest template, notices and publishing instructions. |
+
+Each feature folder holds its own model, support types and views. A feature never reaches into another feature's internals. Cross-feature behaviour goes through the composition root.
+
+## 3. App lifecycle
+
+### 3.1 Scenes
+
+`RawBrowseApp` declares four scenes:
+
+| Scene | ID | Root view |
+|---|---|---|
+| Main window | `main-window` | `FileBrowserView` |
+| AI Workspace | `ai-workspace` | `BrowserAIWorkspaceView` |
+| Settings | (Settings scene) | `SettingsView` |
+| About | `about-window` | `AboutRawBrowseView` |
+
+The app owns one `FileBrowserViewModel` in `@State`. Every scene except About applies `.browserWorkspace(viewModel)`, which puts the root and all its feature models into the SwiftUI environment. All windows therefore share the same models: selecting a photo in the main window is immediately visible in the AI Workspace.
+
+`RawBrowseCommands` adds the **Workspace** menu: Refresh Folder (⇧⌘R), Image Browser (⌘1) and AI Workspace (⌘2).
+
+### 3.2 Launch
+
+```mermaid
+sequenceDiagram
+    participant App as RawBrowseApp
+    participant VM as FileBrowserViewModel
+    participant S as SettingsModel
+    participant C as CatalogStore
+    participant D as ModelDownloadsModel
+    participant CL as CLIPFeatureModel
+    participant SB as BrowserSidebarView
+
+    App->>VM: init (wire feature callbacks)
+    App->>VM: loadIfNeeded() in main window .task
+    VM->>S: loadSettings() (settings.json)
+    VM->>C: loadRememberedCatalogs() (catalogs.json)
+    C->>C: resolve bookmarks, start access, load children
+    VM->>D: refreshCLIPModels()
+    D-->>VM: locationsChanged → activate CLIP and SAM 3 models
+    VM->>CL: validateCatalogCLIPIndex for each root
+    VM->>VM: select first favorite (else first root)
+    SB->>C: refreshLocations() (Home and mounted disks)
+```
+
+`loadIfNeeded()` runs once; later calls await the same task.
+
+### 3.3 Quit
+
+`AppDelegate.applicationShouldTerminate` returns `.terminateLater` and runs an async shutdown:
+
+1. If RAW 9 exports are still running, ask whether to wait, cancel them or keep the app open.
+2. Call `FileBrowserViewModel.prepareForTermination()`, which:
+   - sets `isShuttingDown` (all scenes are disabled);
+   - waits for launch work, pending RAW 9 sidecar saves, the export queue and settings saves;
+   - cancels indexing, Deep Review and downloads, then deactivates the SAM 3 and CLIP runtimes;
+   - saves settings again in case an index summary was written while waiting.
+3. If anything could not be saved, show an alert and keep the app open. Otherwise quit.
+
+Closing the last window quits the app.
+
+## 4. Composition root and state ownership
+
+`FileBrowserViewModel` (`RawBrowse/Main/FileBrowserViewModel.swift`) creates every feature model and connects them. Feature models do not hold references to each other. They expose callback closures, and the root wires them in `init`:
+
+```mermaid
+flowchart LR
+    Contents["BrowserContentsModel"] -- "filesChanged / scanFinished" --> Root["FileBrowserViewModel"]
+    Contents -- "childrenDiscovered" --> Catalog["CatalogStore"]
+    Catalog -- "hierarchyChanged" --> Root
+    Root -- "hierarchyDidChange()" --> Sidebar["SidebarPresentationModel"]
+    Catalog -- "rootChildrenDiscovered" --> Sidebar
+    Catalog -- "folderChanged" --> Contents
+    Sidebar -- "accessRequired" --> Root
+    CLIP["CLIPFeatureModel"] -- "displayedFilesChanged" --> Root
+    CLIP -- "indexPresenceChanged" --> Catalog
+    Downloads["ModelDownloadsModel"] -- "locationsChanged" --> Root
+    Downloads -- "prepareForRemoval" --> Root
+    Root -- "replaceDisplayedFiles" --> Selection["SelectionModel"]
+    Root -- "activateModel" --> CLIP
+    Root -- "activateModel" --> Deep["DeepReviewModel"]
+```
+
+The root also implements the operations that span several features:
+
+| Operation | What it coordinates |
+|---|---|
+| `selectFolder(_:)` | Ask for access to a locked location, check folder access, cancel Deep Review and Zoom, clear the selection and search results, start the folder scan, tell CLIP which folder and index root are selected. |
+| `refreshSelectedFolder()` | Rescan the folder, revalidate its index and restore the previous selection. |
+| `requestAccess(to:)` | Show the access panel and add the granted folder (see [6.4](#64-granting-access-to-a-location)). |
+| `addFavorite(_:)`, `removeRootCatalog(_:)`, `clearRememberedCatalogs()` | Change remembered folders and reset the features that depended on them. |
+| `openZoom`, `navigateSelection(by:)` | Move the selection and keep Zoom in step. |
+| `startDeepReview(...)` | Hold access leases for the selected files and pass CLIP labels to Deep Review. |
+| `prepareForTermination()` | The quit sequence above. |
+
+The displayed file list is a single source of truth: `SelectionModel.displayedFiles` holds either the folder's files (`BrowserContentsModel.files`) or the semantic search results (`CLIPFeatureModel.semanticFiles`). The grid, Zoom navigation and Deep Review all read from it.
+
+## 5. Concurrency model
+
+RawBrowse uses Swift 6 strict concurrency. The rules below keep long-running work off the main thread and stop stale results from reaching the UI.
+
+### 5.1 Isolation
+
+| Kind | Examples | Isolation |
+|---|---|---|
+| Feature models and view state | `CatalogStore`, `ZoomModel`, `CLIPFeatureModel`, `RAW9ExportQueue` | `@Observable @MainActor` |
+| Shared services with internal state | `BrowserImageLoader`, `MemoryImageCache`, `ThumbnailDiskCache`, `FullSizeJPGDiskCache`, `RAW9PreviewRenderer`, `RAW9SidecarStore`, `CLIPIndexStore` | `actor` |
+| Pure computation | `CLIPIndexScope`, `SidebarIndexState`, `CLIPIndexList`, scorers, `DiskCachePolicy` | `nonisolated` enums and structs |
+| Heavy work that must leave the caller's actor | `CLIPSearchEngine.synchronize/search`, `RawBrowseDeepAIReviewPipeline.review`, `BrowserImageLoader.resizedPreview`, RAW 9 export | `@concurrent` functions or `Task.detached` |
+
+### 5.2 Replaceable operations
+
+Many UI operations are "latest wins": selecting another folder must cancel the previous scan, and a slow result must never overwrite a newer one. `LatestTaskRunner` (`Infrastructure/Concurrency/LatestTaskRunner.swift`) owns one such operation:
+
+- `start { token in ... }` cancels the previous task and runs the new one with a fresh token.
+- The operation checks `runner.isCurrent(token)` before publishing, because cancellation alone cannot stop non-cooperative work from returning.
+- `cancelAndWait()` cancels and waits for every outstanding task, which shutdown and model removal need.
+
+Other places use the same idea with their own tokens or generations:
+
+- `ThumbnailPresentationModel` keeps a generation UUID and re-checks the file's fingerprint before showing an image.
+- `BrowserImageLoader` has a `cacheGeneration` that is bumped when caches are cleared, so in-flight work is discarded.
+- `CLIPFeatureModel` uses `indexingID` and `indexValidationID`.
+- `ZoomModel` uses `renderOperationID`.
+- `DeepAIReviewController` uses a run generation.
+
+### 5.3 Shared in-flight work
+
+`BrowserImageLoader` keeps dictionaries of in-flight tasks keyed by URL and size (`thumbnailTasks`, `extractedJPGTasks`, `developedTasks`). A second request for the same image awaits the existing task instead of decoding again. Callers that go away stop waiting without cancelling the shared work, so a later request can still reuse its result.
+
+### 5.4 Ownership of writers
+
+Some work must finish even if the view that started it disappears:
+
+- **CLIP indexing**: `CLIPFeatureModel.beginIndexing` keeps the writer until it exits, even after cancellation, and refuses a new writer until then.
+- **RAW 9 exports**: `RAW9ExportQueue` has its own worker task, which never belongs to a view's `.task`.
+- **Developed RAW previews**: `developedPreview(for:)` runs in a task that is independent of the Zoom caller, so the disk cache still gets the result.
+
+## 6. Sandbox and folder access
+
+RawBrowse runs in the macOS App Sandbox (`RawBrowse.entitlements`):
+
+| Entitlement | Why |
+|---|---|
+| `com.apple.security.app-sandbox` | Run sandboxed. |
+| `com.apple.security.files.user-selected.read-write` | Read photos and write sidecars, exports and indexes in folders the user grants. |
+| `com.apple.security.files.bookmarks.app-scope` | Remember granted folders across launches with security-scoped bookmarks. |
+| `com.apple.security.network.client` | Download AI models. |
+
+Inside the sandbox, the app can read a folder only after the user grants it through an Open panel. That permission is then stored as a security-scoped bookmark.
+
+### 6.1 Remembered folders
+
+`RememberedCatalog` is one entry in `Application Support/RawBrowse/catalogs.json`:
+
+```swift
+struct RememberedCatalog: Codable {
+    let path: String
+    let bookmarkData: Data?      // security-scoped bookmark
+    var isLocationGrant: Bool?   // true: unlocks Home or a disk, not a favorite
+}
+```
+
+`RememberedCatalogStore` reads, writes and resolves these. `CatalogStore` keeps them in `rememberedCatalogs`, keyed by standardized URL, and derives:
+
+- `rootFolders`: every granted folder (favorites and location grants);
+- `grantURLs`: the location grants;
+- `favoriteFolders`: `rootFolders` minus the grants.
+
+A failed load sets `catalogLoadFailed`, and saving stays disabled until a load succeeds, so a read error never overwrites the user's file. Entries whose bookmarks cannot be resolved (for example, a disconnected disk) are kept and reported.
+
+### 6.2 Access sessions and leases
+
+macOS requires `startAccessingSecurityScopedResource()` before reading a bookmarked folder, and a matching `stop...` afterwards. RawBrowse wraps this in two types (`Infrastructure/CatalogAccess/CatalogAccess.swift`):
+
+- `CatalogAccessLease`: one balanced start/stop pair. Access stops when the lease is deallocated.
+- `CatalogAccess.shared`: one long-lived lease per granted root. `lease(for: url)` returns the lease of the deepest root that contains `url`.
+
+Background work holds a lease for as long as it runs:
+
+```swift
+let access = CatalogAccess.shared.lease(for: url)
+let task = Task {
+    defer { withExtendedLifetime(access) {} }
+    // read files under url
+}
+```
+
+This pattern appears in the image loader, scans, indexing, Deep Review and exports. Releasing the session (for example, removing a favorite) never revokes access that a running task still holds.
+
+### 6.3 Favorites and locations
+
+The sidebar has two sections:
+
+- **Favorites**: folders the user added (`favoriteFolders`).
+- **Locations**: the user's home folder and every mounted disk except the startup disk, from `SidebarLocation.current()`.
+
+`SidebarLocation.realHomeDirectory()` reads the home folder from `getpwuid`, because inside the sandbox `homeDirectoryForCurrentUser` points to the app container. The disk list comes from `FileManager.mountedVolumeURLs` and is refreshed on `NSWorkspace.didMountNotification` and `didUnmountNotification`.
+
+A location is **locked** until a remembered root covers it (`CatalogStore.isAccessible`). Locked rows show a lock icon.
+
+### 6.4 Granting access to a location
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Row as FolderOutlineRow
+    participant SB as SidebarPresentationModel
+    participant VM as FileBrowserViewModel
+    participant Panel as FolderAccessPanel
+    participant C as CatalogStore
+
+    User->>Row: click arrow or row of locked "Home"
+    Row->>SB: setFolder(expanded: true)
+    SB->>VM: accessRequired(folder)
+    VM->>Panel: request(url, name)
+    Panel-->>User: NSOpenPanel opened at Home
+    User->>Panel: Allow Access
+    Panel-->>VM: allowed URL
+    alt allowed folder is the location or above it
+        VM->>C: addRootFolder(url, asLocationGrant: true)
+    else another folder
+        VM->>C: addRootFolder(url) as a favorite
+    end
+    C->>C: start access, remember bookmark, load children
+    VM->>SB: expand the folder
+    VM->>VM: selectFolder(folder)
+```
+
+Only one access request runs at a time (`accessRequestTask`). The result is logged under the `FolderAccess` category of the `no.blogspot.RawBrowse` subsystem.
+
+## 7. Sidebar and folder tree
+
+### 7.1 Data
+
+`CatalogStore` holds the tree:
+
+- `rootFolders`: top-level granted folders;
+- `folderChildren[folderID]`: loaded children of each folder;
+- `locations`: Home and disks;
+- `foldersByID`: a lookup of every known folder, rebuilt in `hierarchyDidChange()`;
+- `indexedFolderURLs`: loaded folders that hold their own CLIP index (from `BrowserFolderItem.hasCLIPIndex`).
+
+Children load lazily. `loadChildrenIfNeeded(for:)` lists one level with `BrowserImageLoader.discoverFolders(at:)`, which also counts supported images in each child and checks for a `.clipbench` index. Hidden folders and package contents are skipped. Favorites expand automatically once their children are known; Home and disks stay as the user left them.
+
+### 7.2 Rows
+
+`SidebarPresentationModel` flattens the tree into `favoriteRows` and `locationRows`. Each `SidebarRow` carries its section, folder, depth and (for top rows) its location. A folder can appear twice, once under Favorites and once inside Home, so row IDs combine the section and the path. `visibleSidebarFolders` and `depthByID` give the flattened order for keyboard navigation (↑ ↓ to move, ← → to collapse and expand).
+
+`FolderOutlineRow` draws a row. It shows:
+
+- the disclosure arrow, folder or location icon and name;
+- a lock icon for a locked location;
+- the CLIP badge (see [12.6](#126-sidebar-badges-and-panels));
+- the image count.
+
+Right-clicking a row offers Allow Access…, Add to Favorites or Remove from Favorites.
+
+At the bottom of the sidebar, `SidebarIndexPanel` shows the CLIP status of the selected folder, and a trash button forgets all favorites and folder access.
+
+## 8. Browsing pipeline: folders, files and thumbnails
+
+```mermaid
+flowchart TD
+    A["User selects a folder"] --> B["FileBrowserViewModel.selectFolder"]
+    B --> C{"Locked location?"}
+    C -- yes --> D["requestAccess (access panel)"]
+    C -- no --> E["Check access and cancel Deep Review, Zoom, search"]
+    E --> F["BrowserContentsModel.scan(folder, lease)"]
+    F --> G["discoverFolders + discoverSupportedFiles<br/>(in parallel, off the main actor)"]
+    G --> H["childrenDiscovered → CatalogStore"]
+    G --> I["files published"]
+    I --> J["SelectionModel.replaceDisplayedFiles<br/>(first file selected)"]
+    J --> K["BrowserGridView (LazyVGrid)"]
+    K --> L["BrowserThumbnailCell per visible file"]
+    L --> M["ThumbnailPresentationModel.load"]
+    M --> N["BrowserImageLoader.thumbnail(url, 200 px)"]
+    E --> O["CLIPFeatureModel.selectFolder<br/>(find covering index)"]
+```
+
+### 8.1 Supported files
+
+`SupportedFileType` and `RawFormatRegistry` (RawParserKit) decide which files appear: the RAW formats that RawParserKit recognises (including Sony ARW and DNG), plus JPEG, TIFF and PNG. Discovery is non-recursive; subfolders appear in the sidebar.
+
+### 8.2 Thumbnail request path
+
+`BrowserImageLoader.thumbnail(for:targetSize:)` looks for an image in this order:
+
+```mermaid
+flowchart LR
+    R["thumbnail(url, size)"] --> M{"MemoryImageCache?"}
+    M -- hit --> Done["NSImage"]
+    M -- miss --> T{"In-flight task<br/>for url+size?"}
+    T -- yes --> W["await existing task"] --> Done
+    T -- no --> Dk{"ThumbnailDiskCache?"}
+    Dk -- hit --> SM["store in memory"] --> Done
+    Dk -- miss --> P["RawParserKit<br/>RawImageLoader.thumbnail"]
+    P --> S1["store in memory"]
+    S1 --> S2["encode JPEG, store on disk"]
+    S2 --> Done
+```
+
+Every cache key includes `ImageSourceFingerprint.key(for:)`: path, device, inode, size, modification time and change time. If a file is replaced or edited in place, the key changes and stale images are not shown. `ThumbnailPresentationModel` re-checks the fingerprint after loading, so a cell never shows an image of an older version of the file.
+
+### 8.3 Preview path
+
+Zoom asks `BrowserImageLoader.previewImage(for:maxPixelSize:)`:
+
+1. `PreviewMemoryCache` (keyed by fingerprint and size).
+2. In-flight task for the same URL.
+3. For JPEG, PNG and TIFF: load the original file.
+4. For RAW: `FullSizeJPGDiskCache`, then `RawImageLoader.previewImage` from RawParserKit, which prefers a matching `.jpg` file next to the RAW file and otherwise extracts the embedded preview. The embedded JPEG bytes are saved to the disk cache unchanged when possible.
+5. Optional resize to `maxPixelSize` (`@concurrent`).
+
+`developedPreview(for:)` renders a full-size JPEG from the RAW data itself (`SonyRawFormat.createFullSizeJPEG(useRAW9: true)`) and caches it as a separate disk-cache variant.
+
+`clearImageCaches()` bumps `cacheGeneration`, clears memory and disk caches and makes in-flight work drop its results.
+
+## 9. Image caches
+
+| Cache | Type | Holds | Key | Limit | Location |
+|---|---|---|---|---|---|
+| `MemoryImageCache` | actor over `NSCache` | Grid thumbnails (`NSImage`) | fingerprint + pixel size | `gridCacheSizeMB` (default 768 MB), 3000 items | memory |
+| `PreviewMemoryCache` | struct owned by the loader | Zoom previews (`CGImage`), LRU | fingerprint + size | `memoryCacheSizeMB` (768 MB), `maxCachedExtractedJPGs` (4) | memory |
+| `ThumbnailDiskCache` | actor | JPEG thumbnails | hash of fingerprint + size | 1 GB | `~/Library/Caches/RawBrowse/Thumbnails` (inside the container) |
+| `FullSizeJPGDiskCache` | actor | Embedded RAW previews and developed RAW JPEGs | hash of fingerprint + variant | 8 GB | `~/Library/Caches/RawBrowse/FullsizeJPGs` |
+| `RAW9RenderedPreviewCache` | struct in `RAW9PreviewRenderer` | Rendered RAW 9 previews | URL, file size and date, adjustments, size, bit depth | byte limit | memory |
+| Subject masks | PhotoAIStorage stores | SAM 3 masks | image + prompt + model | n/a | memory and `~/Library/Caches/RawBrowse/SubjectMasks-v2` |
+
+Disk caches use `DiskCachePolicy`: it records each file's size, uses the file's modification date as its last-use time (so recency survives restarts) and evicts the least recently used files when the total exceeds the limit. **Settings › Cache** shows the sizes and clears them; **Settings › Memory** sets the memory limits.
+
+## 10. Selection and Zoom
+
+### 10.1 Selection
+
+`SelectionModel` holds `displayedFiles`, the primary `selectedFileID` and the multi-selection `selectedFileIDs`, with an anchor for Shift-click ranges. `replaceDisplayedFiles(_:selectFirst:)` keeps the selection where possible when the list changes. Keyboard navigation in the grid and in Zoom goes through `FileBrowserViewModel.navigateSelection(by:)`.
+
+`ReviewKeyboardScope` limits keyboard shortcuts to the window they belong to, and lets text fields and sheets receive their own keys.
+
+### 10.2 Zoom
+
+`ZoomModel` owns the open file, the displayed image, metadata and RAW 9 state. `ZoomPresentationState` holds pure view state such as visibility, zoom mode and overlay toggles. `openZoom(for:)`:
+
+1. Starts a new render operation (`renderOperationID`) and takes an access lease.
+2. Loads metadata (`RawParserKit.RawImageLoader.metadata`) and the XMP rating (`XMPRatingReader`) in parallel.
+3. In **JPG** mode, loads the preview (see [8.3](#83-preview-path)).
+4. In **RAW 9** mode, restores the adjustments sidecar and renders through `RAW9PreviewRenderer` at the display's size. Zooming in switches to native-resolution rendering (`updateRAWPreviewViewport`).
+
+`BrowserZoomOverlayView` draws the image with pan and zoom, the focus point, the histogram (RawCullCore's `HistogramCalculator` via `BrowserHistogramCalculator`) and the metadata panel. XMP ratings and rejects are read only. RawBrowse never writes XMP.
+
+## 11. RAW 9 editing and export
+
+```mermaid
+flowchart LR
+    UI["Zoom RAW 9 controls"] --> Session["RAW9EditingSession<br/>(current adjustments)"]
+    Session -- "save after 300 ms" --> Store["RAW9SidecarStore (actor)<br/>photo.ARW.rawcull-raw9.json"]
+    Session --> Zoom["ZoomModel.refreshRAW9Preview"]
+    Zoom --> Renderer["RAW9PreviewRenderer (actor)<br/>CIRAWFilter, decoder version 9"]
+    Renderer --> Img["Preview CGImage"]
+    UI -- "Export…" --> Queue["RAW9ExportQueue (FIFO)"]
+    Queue --> Exp["@concurrent export<br/>full-resolution render + ImageIO write"]
+```
+
+- **Support check**: `RAW9Support.isSupported(for:)` asks Core Image whether a `CIRAWFilter` with decoder version 9 can open the file.
+- **Adjustments**: `RAW9Adjustments` holds white balance, exposure, noise reduction, sharpness, detail contrast, contrast, saturation, vibrance, shadows, tone, straightening and crop.
+- **Session**: `RAW9EditingSession` keeps one current set of adjustments, a copy/paste buffer and pending saves per file. It tracks unsaved revisions and failed saves, and offers a retry.
+- **Sidecars**: `RAW9SidecarStore` writes `<original filename>.rawcull-raw9.json` next to the photo (format version 1), validates values on load, and never modifies the RAW file.
+- **Rendering**: `RAW9PreviewRenderer.zoom` reuses its `CIRAWFilter` and a small cache of rendered previews. Previews render at the display size in 8-bit or 16-bit (**Settings › Images**). Exports always render at full resolution.
+- **Export**: `RAW9ExportQueue.shared` runs one job at a time. It takes security-scoped access for the source and destination when the job is queued, so a queued job keeps working after Zoom closes. Exports write supported ImageIO types plus 10-bit HEIF and OpenEXR, keep EXIF, lens and GPS data, update dimensions and orientation, and drop MakerNotes. Failures are kept for retry.
+
+## 12. CLIP indexing and search
+
+### 12.1 Model activation
+
+`ModelDownloadsModel` reports installed model locations. The root calls `clip.activateModel(at:)`, and `CLIPFeatureModel` validates the bundle with `CLIPModelManager` and creates a `CoreAICLIPProvider` (PhotoAIKit). `clipModelStatus` drives the UI. Without a provider, index status is `.modelRequired`.
+
+### 12.2 Index files and coverage
+
+An index lives in a hidden folder inside the indexed folder:
+
+```text
+<folder>/.clipbench/clip-<first 16 bytes of SHA-256(model fingerprint)>.clipindex
+```
+
+The file is a binary property list of `CLIPPersistedIndex`: schema version, backend descriptor, `updatedAt`, and one `CLIPIndexEntry` per image (source, `SourceFingerprint` of path, size and modification date, and the embedding artifact). Each model gets its own file.
+
+**Coverage rule:** an index covers its folder and every subfolder. `CLIPIndexScope.owner(of:root:)` walks up from a folder to the outermost granted root and returns the nearest folder that holds an index. `CLIPFeatureModel` keeps:
+
+| Property | Meaning |
+|---|---|
+| `selectedFolderURL` | Folder shown in the browser. |
+| `selectedRootURL` | Outermost granted root containing it; the owner search stops here. |
+| `indexDirectoryURL` | The covering index, or nil. |
+| `suggestedIndexRootURL` | Where "index the whole …" points when nothing covers the folder: the outermost favorite, else the folder itself. Never Home or a disk. |
+
+```mermaid
+flowchart TD
+    H["Home (location)"] --> P["Pictures_raw (favorite)<br/>.clipbench ✓"]
+    P --> Y1["2025"]
+    P --> Y2["2026"]
+    Y2 --> B["Birds"]
+    H --> O["Other"]
+    O --> T["Trip<br/>.clipbench ✓"]
+
+    classDef own fill:#d9f2d9,stroke:#2e7d32
+    classDef inherited fill:#eef7ee,stroke:#81c784
+    class P,T own
+    class Y1,Y2,B inherited
+```
+
+Here *Birds* is covered by the index in *Pictures_raw*; *Other* has no index; *Trip* has its own.
+
+### 12.3 Validation
+
+`validateCatalogCLIPIndex(at:)` loads the index with `CLIPSearchEngine.validateIndex` and compares it with the images on disk (`CLIPImageDiscovery.sources`, recursive). The result is a `CLIPIndexStatus`:
+
+| Status | Meaning |
+|---|---|
+| `.valid(indexed, updatedAt)` | Every image matches. |
+| `.needsUpdate(missing, changed, removed)` | Images were added, changed or removed. Search still works. |
+| `.invalid(reason)` | Unreadable, or built with another model or schema. |
+| `.notFound` | No index file. |
+| `.checking`, `.modelRequired`, `.noFolderSelected` | Transitional states. |
+
+Statuses are cached per index directory in `indexStatuses`, so sidebar rows can show the health of every index that has been checked.
+
+CLIP indexing covers JPEG, PNG, HEIC/HEIF, TIFF and Sony ARW (`CLIPImageDiscovery.supportedExtensions`), which is narrower than the formats the browser shows.
+
+### 12.4 Indexing and absorbing nested indexes
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Panel as Sidebar panel / Settings
+    participant CL as CLIPFeatureModel
+    participant Scope as CLIPIndexScope
+    participant Eng as CLIPSearchEngine
+    participant FS as File system
+
+    User->>Panel: Create / Update / Rebuild Index
+    Panel->>CL: requestIndexing(directory, origin)
+    CL->>Scope: nestedIndexDirectories(under:) (off main actor)
+    alt nested indexes found
+        CL-->>Panel: pendingIndexAbsorption
+        Panel-->>User: "Replace indexes in subfolders?"
+        User->>Panel: Index and Replace
+        Panel->>CL: confirmIndexing(pending)
+    end
+    CL->>CL: beginIndexing (single writer)
+    CL->>Eng: synchronize(directory, absorbing: nested)
+    Eng->>FS: discover images, load own + nested entries
+    Eng->>Eng: reuse unchanged entries, embed the rest
+    Eng->>FS: save index (atomic write)
+    Eng-->>CL: CLIPIndexSummary
+    CL->>FS: move nested .clipbench folders to the Trash
+    CL->>CL: revalidate, update sidebar presence flags
+```
+
+Details:
+
+- **Reuse**: `CLIPIndexReuse.entriesByPath` merges the folder's own entries with the nested ones; its own entries win. An entry is reused only when its fingerprint and model descriptor still match; anything else is embedded again with `SimilarityArtifactIndexer`.
+- **Writer**: `CLIPIndexStore` writes through one shared `CLIPIndexWriter` actor, with a cancellation check just before the atomic write. A cancelled run leaves the previous index untouched.
+- **Removal**: absorbed `.clipbench` folders are removed only after the new index is saved. `moveIndexFolderToTrash` falls back to renaming the folder to `.clipbench-absorbed-<timestamp>` if the Trash is unavailable. Failures are reported; the new index stays valid.
+- **Progress**: `indexingProgress` publishes completed and total counts and the current file name.
+
+### 12.5 Search
+
+- **Text search**: `CLIPSearchEngine.search(text:limit:)` embeds the query and ranks every entry by similarity. Results become `semanticFiles`, which replace the displayed files until cleared.
+- **Find Similar**: `CLIPSimilaritySearch.results(in:anchorURL:limit:)` ranks entries by similarity to the selected image's stored embedding, excluding the image itself.
+- **Subject labels**: `classifySubjects(in:)` scores a few prompts ("a photo of a bird", …) for Deep Review.
+
+Search always uses the index that covers the selected folder, so it searches that index's whole tree. The result limit is `semanticSearchLimit` (10–500, default 50).
+
+### 12.6 Sidebar badges and panels
+
+`SidebarIndexState.badge(...)` turns a folder, its owner and the owner's cached status into a `SidebarIndexBadge`:
+
+| Badge | When |
+|---|---|
+| `ownIndex(.current)` green "CLIP" | Folder holds a valid index. |
+| `ownIndex(.needsUpdate(n))` amber "CLIP · n new" | Folder holds an index that needs an update. |
+| `ownIndex(.invalid)` red | Index cannot be used. |
+| `ownIndex(.unchecked)` plain "CLIP" | Index present but not validated yet. |
+| `inherited(owner)` green check | An index above covers the folder. |
+| `notIndexed` dashed "No index" | Top-level favorite with no coverage. |
+| `indexing` spinner | This folder is being indexed. |
+| `hidden` | Nested folder without coverage. |
+
+`SidebarIndexPanel` shows the status of the covering index, says whether it is "in this folder" or "inherited from …", and offers Update, Rebuild or Create. Home and disks themselves never offer to be indexed. **Settings › CLIP Indexes** lists every index in the loaded tree (`CLIPIndexList`) and offers the same actions for any of them.
+
+## 13. SAM 3 Deep Review
+
+Deep Review ranks a burst of similar photos by how sharp the subject is. It combines whole-frame sharpness (PhotoAnalysisKit), CLIP subject labels, the camera's autofocus point and a SAM 3 subject mask.
+
+```mermaid
+flowchart TD
+    Sel["Selected files"] --> Prep["DeepReviewModel.startDeepReview<br/>(preparation)"]
+    Prep --> L["CLIP labels (classifySubjects)"]
+    Prep --> M["Metadata: AF point, ISO, aperture"]
+    Prep --> Th["1024 px thumbnail"]
+    Th --> BS["BurstSharpnessScorer.measure<br/>(PhotoAnalysisKit)"]
+    BS --> Rel["relativeScores (1.0 = sharpest in burst)"]
+    L & M & Rel --> Cand["DeepAIReviewInputCandidate[]"]
+    Cand --> Pick["selectedCandidates by scope<br/>Automatic: 12 sharpest · Fast: first 8 · Full: all"]
+    Pick --> Loop["For each candidate (@concurrent pipeline)"]
+    Loop --> Dec["Decode image ≤ 2048 px"]
+    Dec --> Mask["SAM 3 mask via SubjectMaskSelector<br/>prompts from preset and label"]
+    Mask --> Score["SubjectMaskFocusScorer v3<br/>(edge energy inside the mask, ISO-aware)"]
+    Score --> Res["DeepAIReviewResult<br/>ranked candidates + confidence"]
+```
+
+Main types:
+
+- `DeepReviewModel`: activates SAM 3, prepares candidates and starts a run.
+- `DeepAIReviewRuntime`: installs `CoreAISAM3Provider` into a `SegmentationService` with memory and disk mask stores (`SubjectMaskRepository`, `SubjectMaskSelector`). Masks are cached at `~/Library/Caches/RawBrowse/SubjectMasks-v2`.
+- `DeepAIReviewController`: the observable state machine (`idle → preparing → running → completing → completed`, or `cancelled` / `failed`). It owns cancellation and run generations, and serves masks for the outline overlay.
+- `RawBrowseDeepAIReviewPipeline` (in `DeepAIReviewFeature.swift`): the `@concurrent` loop that decodes each image, chooses prompt attempts (`promptAttempts(preset:subjectLabel:)`), gets the mask and scores it. Issues such as `poorMaskQuality` or `backgroundDetailDominated` are recorded per candidate.
+- **Confidence**: high when the winner leads by at least 12 % with a clean mask and local detail evidence; medium at 5 %; otherwise low.
+- `SubjectMaskFocusScorer` is ported from RawCull; keep the two in step.
+
+Presets are Auto, Full Subject and Head/Face. Scopes are Automatic, Fast and Full.
+
+## 14. Close-ups
+
+The close-ups panel (toolbar **Close-ups**) shows manual close-up regions, detected faces and animal landmarks for the selected images. The views and evidence engine come from PhotoEvidenceKit (`PhotoEvidenceUI`, `PhotoEvidenceEngine`, `PhotoEvidenceContracts`). The app supplies adapters:
+
+- `BrowserCloseUpAdapter`: access leases and image services.
+- `BrowserCloseUpDecodedSource`: decoding, matching the RAW 9 straighten-then-crop pipeline without changing the editing session.
+- `BrowserCloseUpFrameAdapter`: metadata read off the main actor, and stable revisions across launches.
+- `BrowserCloseUpRegionStore`: small saved region preferences.
+
+The package never reads the browser's environment directly.
+
+## 15. AI model downloads
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Download AI Models
+    participant DM as ModelDownloadsModel
+    participant Svc as GitHubCLIPModelDownloadService
+    participant GH as GitHub (rsyncOSX/AI-models)
+    participant VM as FileBrowserViewModel
+
+    User->>UI: Download (accept licence for SAM 3)
+    UI->>DM: startCLIPModelDownload(id)
+    DM->>Svc: download(descriptor)
+    Svc->>GH: GET manifest.json (main branch)
+    loop each file in the model
+        Svc->>GH: download file (allowed URLs only)
+        Svc->>Svc: verify byte count and SHA-256
+    end
+    Svc->>Svc: install into Application Support/RawBrowse/AI-models/<id>
+    DM-->>VM: locationsChanged
+    VM->>VM: activate CLIP / SAM 3
+```
+
+- **Catalog**: `CLIPModelDownloadCatalog` holds app-owned metadata per model (`clip-datacomp`, `sam3`): names, model card and licence links, and the SHA-256 of the bundled licence text.
+- **Manifest**: `https://raw.githubusercontent.com/rsyncOSX/AI-models/main/manifest.json`. Only `github.com/rsyncOSX/AI-models/releases/download/…` and `raw.githubusercontent.com/rsyncOSX/AI-models/…` URLs are allowed.
+- **Install**: a model becomes visible only after every file is verified. Progress is reported per download attempt and never moves backwards.
+- **Licence**: SAM 3 needs licence acceptance first (`RawBrowseAIModelLicenceAcceptance`).
+- **Removal**: removing a model first stops whatever uses it (`prepareForRemoval`): Deep Review and CLIP for the CLIP model, Deep Review for SAM 3.
+
+See `ModelAssets/README.md` for publishing models.
+
+## 16. Settings and persisted data
+
+`SettingsModel` loads and saves `BrowserSettings` through `BrowserSettingsStore`. Saves are serialised; `finishSaving()` waits for them and shutdown checks `hasUnsavedChanges`. Main settings:
+
+| Setting | Default | Used by |
+|---|---|---|
+| `gridCacheSizeMB` | 768 | `MemoryImageCache` |
+| `memoryCacheSizeMB`, `maxCachedExtractedJPGs` | 768, 4 | `PreviewMemoryCache` |
+| `thumbnailSizeGrid` | 200 | grid thumbnails |
+| `thumbnailSizePreview` | 1616 | preview size |
+| `rawPreviewBitDepth` | 8-bit | RAW 9 previews |
+| `selectedCLIPModel` | DataComp | CLIP activation |
+| `semanticSearchLimit` | 50 | CLIP search |
+
+Everything RawBrowse writes:
+
+| Data | Location |
+|---|---|
+| Settings | `Application Support/RawBrowse/settings.json` (in the app container) |
+| Favorites and folder grants | `Application Support/RawBrowse/catalogs.json` |
+| AI models | `Application Support/RawBrowse/AI-models/<id>/` |
+| Thumbnail and preview caches | `Caches/RawBrowse/Thumbnails`, `Caches/RawBrowse/FullsizeJPGs` |
+| SAM 3 masks | `Caches/RawBrowse/SubjectMasks-v2` |
+| CLIP indexes | `<folder>/.clipbench/` next to the photos |
+| RAW 9 adjustments | `<photo>.rawcull-raw9.json` next to the photo |
+| Exports | Where the user chooses |
+
+RawBrowse never modifies original photos and never writes XMP.
+
+## 17. Diagnostics
+
+- **Performance log**: set `RAWBROWSE_PERFORMANCE_LOG` to an absolute path (or `-` for stderr) when launching the app. `BrowserPerformance` then writes JSON lines with interval timings (`begin`/`end`) and events: scan, thumbnail and preview stages, cache hits and misses, and task counts. It measures delivery, not painted frames. It is off by default and costs nothing when off. The helpers in `Scripts/` and the reports in `Docs/Performance/` use it.
+- **Logging**: `Logger.process` for general messages, plus the `FolderAccess` category for access grants.
+- **Memory**: **Settings › Memory** (`MemoryViewModel`) shows the app's memory use next to the cache limits.
+
+## 18. Testing
+
+Tests use Swift Testing (`@Test`, `#expect`) in `RawBrowseTests/`. They run inside the sandboxed app host, so they can only write to the app's temporary directory.
+
+```sh
+make test-full       # all suites
+make test-smoke      # CLIPFeatureTests only
+```
+
+Models take their dependencies as closures with production defaults, so tests can replace file access, bookmarks, model loading and panels:
+
+| Type | Injection points |
+|---|---|
+| `CatalogStore` | `load`, `save`, `clear`, `resolve`, `remember`, `openAccess`, `closeAccess`, `lease`, `discoverFolders`, `locations` |
+| `BrowserContentsModel` | `discover` |
+| `FileBrowserViewModel` | `requestFolderAccess` (access panel) |
+| `CLIPFeatureModel` | `folderHasIndex`, `findNestedIndexes`, `removeIndexFolder`, `beginIndexing(operation:)` |
+| `RAW9EditingSession` | `load`, `save` |
+| `BrowserImageLoader` | `fullSizeCache`, `extractPreview` |
+| Disk caches | `cacheDirectory`, `maximumBytes` |
+
+Main suites: catalog persistence and sidebar locations; sidebar keyboard navigation; feature ownership and cancellation (`FeatureOwnershipTests`, `ConcurrencyOwnershipTests`); thumbnails and caches; CLIP (`CLIPFeatureTests`, `CLIPIndexScopeTests`, `CLIPIndexAbsorptionTests`, `CLIPIndexListTests`, `SidebarIndexStateTests`); Deep Review scoring; RAW 9 sidecars, previews and the export queue; model downloads; close-ups; Zoom keyboard and focus-point handling.
+
+## 19. Package dependencies
+
+Pinned to exact versions in the Xcode project; resolved revisions are in `RawBrowse.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`.
+
+| Package | Version | Used for |
+|---|---|---|
+| [RawParserKit](https://github.com/rsyncOSX/RawParserKit) | 1.3.3 | RAW formats, thumbnails, embedded previews, metadata, focus points, developed full-size JPEGs |
+| [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) | 3.1.0 | Core AI CLIP and SAM 3 providers, embeddings, segmentation and mask storage, workflow contracts |
+| [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.2 | Whole-frame sharpness for Deep Review preselection |
+| [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.5 | Close-ups, detected faces and animal landmarks |
+| [RawCullCore](https://github.com/rsyncOSX/RawCullCore) | 1.1.5 | Luminance histogram |
+
+PhotoAIKit pulls in Apple's `coreai-models` and its tokenizer and model tooling (`swift-transformers`, `swift-huggingface`, `swift-jinja`, `xgrammar`, `yyjson`, `swift-crypto`, `swift-asn1`, `swift-collections`, `eventsource`).
+
+## 20. Extending RawBrowse
+
+### Add a feature model
+
+1. Create `@Observable @MainActor final class MyFeatureModel` in `RawBrowse/Features/MyFeature/`.
+2. Take dependencies as closures with production defaults, so tests can replace them.
+3. Create it in `FileBrowserViewModel.init` and connect callbacks there. Don't give it a reference to another feature model.
+4. Add it to the environment in `BrowserWorkspaceEnvironment`.
+5. If it runs background work, use `LatestTaskRunner` or a token, hold a `CatalogAccessLease` while reading files, and add it to `prepareForTermination()` if it must finish or cancel before quitting.
+
+### Read files from a background task
+
+Always take a lease before leaving the main actor, and keep it alive until the work ends:
+
+```swift
+let access = CatalogAccess.shared.lease(for: url)
+Task.detached {
+    defer { withExtendedLifetime(access) {} }
+    // read url
+}
+```
+
+### Add a setting
+
+Add a property with a default to `BrowserSettings` (old files decode with the default), use it through `SettingsModel.values`, and call `persistSettings()` after changing it.
+
+### Add a cache
+
+Make it an actor, key it with `ImageSourceFingerprint.key(for:)`, use `DiskCachePolicy` for disk storage, and clear it from `BrowserImageLoader.clearImageCaches()` so the cache generation stays consistent.

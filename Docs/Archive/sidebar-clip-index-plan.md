@@ -1,6 +1,6 @@
 # Sidebar CLIP index redesign — implementation plan
 
-Status: implemented on version-1.1.8 (phases 1–4). Mockup agreed on 2026-12-07.
+> **Archived.** Implemented in version 1.1.8 (phases 1–4). The current design is described in [Architecture › CLIP indexing and search](../ARCHITECTURE.md#12-clip-indexing-and-search). Since then, the sidebar also lists Home and mounted disks, and "index the whole catalog" suggestions use the outermost favorite.
 
 ## Goal
 
