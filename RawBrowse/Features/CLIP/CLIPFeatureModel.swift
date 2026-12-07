@@ -127,7 +127,12 @@ final class CLIPFeatureModel {
     }
 
     var canIndexSelectedFolder: Bool {
-        !isRuntimeSuspended && defaultIndexingDirectoryURL != nil
+        defaultIndexingDirectoryURL != nil && canStartIndexing
+    }
+
+    /// Whether an index can be built now for any folder.
+    var canStartIndexing: Bool {
+        !isRuntimeSuspended
             && clipProvider != nil
             && !isIndexing
             && !isPreparingIndexing
@@ -228,11 +233,6 @@ final class CLIPFeatureModel {
            hasCompatibleCLIPIndex {
             startSemanticSearch()
         }
-    }
-
-    func requestIndexingSelectedFolder(origin: CLIPIndexingOrigin = .sidebar) {
-        guard let directory = defaultIndexingDirectoryURL else { return }
-        requestIndexing(directory: directory, origin: origin)
     }
 
     /// Indexes `directory`, first asking for confirmation when indexes in its
@@ -415,18 +415,6 @@ final class CLIPFeatureModel {
         isCancellingIndex = true
         indexingTask.cancel()
         indexingProgress = nil
-    }
-
-    func validateSelectedFolderCLIPIndex() {
-        guard selectedFolderURL != nil else {
-            clipIndexStatus = .noFolderSelected
-            hasCompatibleCLIPIndex = false
-            return
-        }
-        refreshIndexDirectory()
-        if let directory = indexDirectoryURL {
-            validateCatalogCLIPIndex(at: directory)
-        }
     }
 
     func validateCatalogCLIPIndex(at directory: URL) {

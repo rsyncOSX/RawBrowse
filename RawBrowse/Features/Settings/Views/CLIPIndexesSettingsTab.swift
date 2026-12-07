@@ -1,61 +1,105 @@
 import SwiftUI
 
 struct CLIPIndexesSettingsTab: View {
-    @Environment(BrowserContentsModel.self) private var contents
+    @Environment(CatalogStore.self) private var catalog
 
     @Environment(CLIPFeatureModel.self) private var clip
+    @State private var chosenURL: URL?
 
     var body: some View {
         Form {
-            CLIPIndexCatalogSection(
-                name: clip.defaultIndexingDirectoryURL?.lastPathComponent,
-                path: clip.defaultIndexingDirectoryURL?.path,
+            CLIPIndexListSection(
+                entries: entries,
+                chosenURL: chosen?.url,
+                status: { listedStatus(for: $0) },
+                choose: { chosenURL = $0 },
             )
 
-            CLIPIndexStatusSection(
-                status: clip.clipIndexStatus,
-                isIndexing: clip.isIndexing,
-                progress: clip.indexingProgress,
-                indexingDirectory: clip.indexingDirectoryURL,
-            )
-
-            CLIPIndexReasonSection(
-                status: clip.clipIndexStatus,
-                modelName: clip.activeCLIPModelName,
-            )
-
-            Section {
-                HStack {
-                    Button("Check Again", systemImage: "arrow.clockwise") {
-                        clip.validateSelectedFolderCLIPIndex()
+            if let chosen {
+                Section("Selected Index") {
+                    LabeledContent("Folder", value: chosen.url.lastPathComponent)
+                    LabeledContent("Location") {
+                        Text(chosen.url.path)
+                            .lineLimit(2)
+                            .truncationMode(.middle)
+                            .help(chosen.url.path)
                     }
-                    .disabled(contents.selectedFolder == nil || clip.isIndexing)
+                }
 
-                    if clip.isIndexing {
-                        Button("Cancel Indexing", role: .cancel) {
-                            clip.cancelIndexing()
+                CLIPIndexStatusSection(
+                    status: chosenStatus,
+                    isIndexing: clip.isIndexing,
+                    progress: clip.indexingProgress,
+                    indexingDirectory: clip.indexingDirectoryURL,
+                )
+
+                CLIPIndexReasonSection(
+                    status: chosenStatus,
+                    modelName: clip.activeCLIPModelName,
+                )
+
+                Section {
+                    HStack {
+                        Button("Check Again", systemImage: "arrow.clockwise") {
+                            clip.validateCatalogCLIPIndex(at: chosen.url)
                         }
-                    } else {
-                        Button(indexButtonTitle, systemImage: "square.stack.3d.up") {
-                            clip.requestIndexingSelectedFolder(origin: .settings)
+                        .disabled(!chosen.hasIndex || clip.isIndexing)
+
+                        if clip.isIndexing {
+                            Button("Cancel Indexing", role: .cancel) {
+                                clip.cancelIndexing()
+                            }
+                        } else {
+                            Button(indexButtonTitle, systemImage: "square.stack.3d.up") {
+                                clip.requestIndexing(directory: chosen.url, origin: .settings)
+                            }
+                            .disabled(!clip.canStartIndexing)
                         }
-                        .disabled(!clip.canIndexSelectedFolder)
+
+                        Spacer()
                     }
-
-                    Spacer()
                 }
             }
         }
         .formStyle(.grouped)
         .clipAbsorptionConfirmation(origin: .settings)
-        .task {
-            guard !clip.isIndexing else { return }
-            clip.validateSelectedFolderCLIPIndex()
+        .task(id: chosen?.url) {
+            // Validate an index the first time it is shown; results are cached.
+            guard let chosen, chosen.hasIndex, !clip.isIndexing,
+                  clip.indexStatus(for: chosen.url) == nil else { return }
+            clip.validateCatalogCLIPIndex(at: chosen.url)
         }
     }
 
+    private var entries: [CLIPIndexListEntry] {
+        CLIPIndexList.entries(
+            indexedFolders: catalog.indexedFolderURLs,
+            roots: catalog.rootFolders.map(\.url),
+            coveringIndex: clip.indexDirectoryURL,
+            suggestedTarget: clip.selectedRootURL,
+        )
+    }
+
+    private var chosen: CLIPIndexListEntry? {
+        let entries = entries
+        let url = chosenURL.flatMap { url in entries.first { $0.url == url }?.url }
+            ?? CLIPIndexList.defaultSelection(in: entries)
+        return entries.first { $0.url == url }
+    }
+
+    private var chosenStatus: CLIPIndexStatus {
+        guard let chosen else { return .noFolderSelected }
+        return listedStatus(for: chosen)
+    }
+
+    private func listedStatus(for entry: CLIPIndexListEntry) -> CLIPIndexStatus {
+        if !clip.clipModelStatus.isAvailable { return .modelRequired }
+        guard entry.hasIndex else { return .notFound(entry.url) }
+        return clip.indexStatus(for: entry.url) ?? .checking(entry.url)
+    }
+
     private var indexButtonTitle: LocalizedStringKey {
-        switch clip.clipIndexStatus {
+        switch chosenStatus {
         case .notFound:
             "Create Index"
 
@@ -66,33 +110,79 @@ struct CLIPIndexesSettingsTab: View {
             "Rebuild Index"
 
         case .noFolderSelected, .modelRequired, .checking, .valid:
-            "Index Catalog"
+            "Index Folder"
         }
     }
 }
 
-private struct CLIPIndexCatalogSection: View {
-    let name: String?
-    let path: String?
+private struct CLIPIndexListSection: View {
+    let entries: [CLIPIndexListEntry]
+    let chosenURL: URL?
+    let status: (CLIPIndexListEntry) -> CLIPIndexStatus
+    let choose: (URL) -> Void
 
     var body: some View {
-        Section("Selected Catalog") {
-            if let name, let path {
-                LabeledContent("Name", value: name)
-                LabeledContent("Location") {
-                    Text(path)
-                        .lineLimit(2)
-                        .truncationMode(.middle)
-                        .help(path)
-                }
-            } else {
+        Section {
+            if entries.isEmpty {
                 ContentUnavailableView(
-                    "No Catalog Selected",
+                    "No Indexes Found",
                     systemImage: "folder.badge.questionmark",
-                    description: Text("Select a catalog in the main window to inspect its CLIP index."),
+                    description: Text("Select a folder in the main window to create an index for its catalog."),
                 )
+            } else {
+                ForEach(entries) { entry in
+                    Button {
+                        choose(entry.url)
+                    } label: {
+                        row(entry)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
+        } header: {
+            Text("Indexes")
+        } footer: {
+            Text("An index covers its folder and all subfolders. Folders not yet loaded in the sidebar are not listed.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
+    }
+
+    private func row(_ entry: CLIPIndexListEntry) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: entry.url == chosenURL ? "largecircle.fill.circle" : "circle")
+                .foregroundStyle(entry.url == chosenURL ? Color.accentColor : .secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.displayPath)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if entry.coversSelection {
+                    Text("Serves the selected folder")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            statusText(status(entry))
+        }
+        .contentShape(Rectangle())
+        .help(entry.url.path)
+        .accessibilityAddTraits(entry.url == chosenURL ? .isSelected : [])
+    }
+
+    private func statusText(_ status: CLIPIndexStatus) -> some View {
+        let (title, color): (LocalizedStringKey, Color) = switch status {
+        case .valid: ("Up to date", .green)
+        case let .needsUpdate(_, _, missing, changed, _, _):
+            (missing + changed > 0 ? "\(missing + changed) new" : "Update", .orange)
+        case .invalid: ("Invalid", .red)
+        case .notFound: ("No index yet", .secondary)
+        case .modelRequired: ("Model required", .orange)
+        case .checking, .noFolderSelected: ("Not checked", .secondary)
+        }
+        return Text(title)
+            .font(.caption)
+            .foregroundStyle(color)
     }
 }
 
@@ -142,7 +232,7 @@ private struct CLIPIndexStatusSection: View {
     private var currentStatus: some View {
         switch status {
         case .noFolderSelected:
-            statusLabel("No catalog selected", systemImage: "folder", color: .secondary)
+            statusLabel("No index selected", systemImage: "folder", color: .secondary)
 
         case .modelRequired:
             statusLabel("CLIP model required", systemImage: "exclamationmark.triangle.fill", color: .orange)
@@ -151,7 +241,7 @@ private struct CLIPIndexStatusSection: View {
             HStack(spacing: 8) {
                 ProgressView()
                     .controlSize(.small)
-                Text("Checking the selected catalog…")
+                Text("Checking the index…")
             }
             .foregroundStyle(.secondary)
 
@@ -217,7 +307,7 @@ private struct CLIPIndexReasonSection: View {
         switch status {
         case .notFound:
             Section("Reason to Index") {
-                Text("No index exists for this catalog and the selected \(modelName) model.")
+                Text("No index for the selected \(modelName) model covers this folder.")
             }
 
         case let .needsUpdate(_, _, missing, changed, removed, _):
@@ -238,7 +328,7 @@ private struct CLIPIndexReasonSection: View {
                     }
                 }
 
-                Text("RawBrowse compares image paths, file sizes, modification dates, and index compatibility when checking the catalog.")
+                Text("RawBrowse compares image paths, file sizes, modification dates, and index compatibility when checking the index.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

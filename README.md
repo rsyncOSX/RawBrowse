@@ -36,7 +36,7 @@ shared infrastructure supports folder access and image loading.
 - Download DataComp CLIP before enabling indexing or search.
 - Download Meta SAM 3 for Deep Review.
 - Select an indexed image and use **Find Similar** to rank its nearest visual neighbors.
-- Recursively and incrementally index a selected catalog into its hidden `.clipbench` directory.
+- Recursively and incrementally index any folder into its hidden `.clipbench` directory. An index covers its folder and every subfolder.
 - Search locally with natural-language descriptions and show thumbnail/path results.
 - Adjust the semantic result limit in steps of ten (default 50, range 10–500).
 - Enrich SAM 3 Deep Review with CLIP subject labels, EXIF autofocus points, and a PhotoAnalysisKit focus score that Automatic scope uses to pick the sharpest frames of a burst.
@@ -50,20 +50,22 @@ Downloaded models are stored under `Application Support/RawBrowse/AI-models/clip
 
 The AI workspace offers CLIP semantic search and Find Similar, plus SAM 3 Subject Detail review. The semantic result limit is available in AI Models settings.
 
-**CLIP Indexes** checks and manages catalog indexes; **Memory** and **Cache** configure image memory and disk caching. **Images** selects 8-bit or 16-bit RAW 9 previews.
+**CLIP Indexes** lists the indexes in the loaded folder tree and checks, updates, or rebuilds them; **Memory** and **Cache** configure image memory and disk caching. **Images** selects 8-bit or 16-bit RAW 9 previews.
 
 ## CLIP workflow
 
 1. Open **RawBrowse > Settings > AI Models**.
 2. Open **Download AI Models**, download DataComp CLIP, and wait for it to report **Installed**. Managed models are used automatically.
-3. Select a catalog in the image browser. Its top-level folder is the recursive index root, including when browsing a subfolder.
-4. Open **Settings > CLIP Indexes** and choose **Create Index**, **Update Index**, **Rebuild Index**, or **Index Catalog**, depending on the current status. Indexing never starts automatically.
+3. Select a folder in the sidebar. Each folder row shows its index status: its own index (green when up to date, amber with a count of new images when an update is due), a check when an index in a folder above covers it, or **No index** on a top-level catalog that nothing covers.
+4. Use the index panel at the bottom of the sidebar. When an index covers the folder, the panel names it and offers **Update Index** or **Rebuild Index** when needed. When nothing covers it, choose **Create Index Here**, or index the whole top-level catalog. **Settings > CLIP Indexes** offers the same actions for every index in the loaded tree. Indexing never starts automatically.
 5. Open **Workspace > AI Workspace** (⌘2), enter a description, and choose **Search Images**.
 6. Inspect results in the image browser. Select an indexed image and choose **Find Similar** in the AI workspace to search by visual similarity.
 
 CLIP indexing currently includes JPEG, PNG, HEIC/HEIF, TIFF, and Sony ARW files. This list is narrower than the RAW formats available in the image browser.
 
-RawBrowse stores one model-specific index at `.clipbench/clip-<model-hash>.clipindex` inside the selected root. Indexing does not modify source photographs. Model inference, embeddings, and search stay on the Mac.
+RawBrowse stores one model-specific index at `.clipbench/clip-<model-hash>.clipindex` inside the indexed folder. An index covers that folder and all its subfolders, and search and **Find Similar** use the nearest index at or above the selected folder.
+
+Each folder is covered by one index. Indexing a folder whose subfolders hold their own indexes asks first, then absorbs them: their embeddings are reused for unchanged images, and once the new index is saved their `.clipbench` folders are moved to the Trash. Cancelling keeps them. Indexing does not modify source photographs. Model inference, embeddings, and search stay on the Mac.
 
 ## RAW 9 editing and export
 

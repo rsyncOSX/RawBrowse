@@ -1,6 +1,6 @@
 # Sidebar CLIP index redesign — implementation plan
 
-Status: plan only, no code changed. Mockup agreed on 2026-12-07.
+Status: implemented on version-1.1.8 (phases 1–4). Mockup agreed on 2026-12-07.
 
 ## Goal
 
