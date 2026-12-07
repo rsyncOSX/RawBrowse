@@ -89,7 +89,6 @@ final class CLIPFeatureModel {
     @ObservationIgnored private let clipModelManager = CLIPModelManager()
     @ObservationIgnored private var clipProvider: CoreAICLIPProvider?
     @ObservationIgnored private var clipEngine: CLIPSearchEngine?
-    @ObservationIgnored private var clipEngineDirectoryURL: URL?
     @ObservationIgnored private var modelValidationTask: Task<Void, Never>?
     @ObservationIgnored private var indexingTask: Task<Void, Never>?
     @ObservationIgnored private var indexValidationTask: Task<Void, Never>?
@@ -232,7 +231,6 @@ final class CLIPFeatureModel {
     private func showUncoveredFolder(_ folder: URL) {
         indexValidationTask = nil
         clipEngine = nil
-        clipEngineDirectoryURL = nil
         hasCompatibleCLIPIndex = false
         clipIndexStatus = clipProvider == nil ? .modelRequired : .notFound(folder)
         clearSemanticSearchResults(keepingQuery: true)
@@ -354,7 +352,6 @@ final class CLIPFeatureModel {
         indexValidationID = UUID()
         let engine = makeCLIPEngine(provider: provider, directory: directory)
         clipEngine = engine
-        clipEngineDirectoryURL = directory
         hasCompatibleCLIPIndex = false
         clipIndexStatus = .checking(directory)
         let access = CatalogAccess.shared.lease(for: directory)
@@ -528,7 +525,6 @@ final class CLIPFeatureModel {
             return
         }
         clipEngine = cached.engine
-        clipEngineDirectoryURL = directory
         clipIndexStatus = cached.status
         hasCompatibleCLIPIndex = cached.status.allowsSearch
         indexValidationTask = catalogIndexValidationTasks[directory]
@@ -662,7 +658,6 @@ final class CLIPFeatureModel {
         clipModelStatus = .notConfigured
         clipProvider = nil
         clipEngine = nil
-        clipEngineDirectoryURL = nil
         hasCompatibleCLIPIndex = false
         clipIndexStatus = selectedFolderURL == nil ? .noFolderSelected : .modelRequired
         isSearching = false
@@ -681,7 +676,6 @@ final class CLIPFeatureModel {
         clipModelStatus = .checking(url)
         clipProvider = nil
         clipEngine = nil
-        clipEngineDirectoryURL = nil
         hasCompatibleCLIPIndex = false
         clipIndexStatus = selectedFolderURL == nil ? .noFolderSelected : .modelRequired
         isSearching = false
@@ -731,7 +725,6 @@ final class CLIPFeatureModel {
         let status = await engine.validateIndex(directory: standardizedDirectory)
         guard !Task.isCancelled, activeCLIPModelURL == modelURL, selectedFolderURL == nil else { return }
         clipEngine = engine
-        clipEngineDirectoryURL = standardizedDirectory
         clipIndexStatus = status
         hasCompatibleCLIPIndex = status.allowsSearch
     }
@@ -767,7 +760,6 @@ final class CLIPFeatureModel {
         searchRunner.cancel()
         indexValidationID = UUID()
         clipEngine = nil
-        clipEngineDirectoryURL = nil
         clipIndexStatus = .noFolderSelected
         hasCompatibleCLIPIndex = false
         clearSemanticSearchResults()

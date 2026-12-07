@@ -1,35 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// Explicit interpretation of a registered CGImage raster. No resizing or local
-/// coordinate flips are permitted. Registration to image content is a separate gate.
-nonisolated struct SubjectMaskContract: Codable, Equatable, Sendable {
-    enum Channel: String, Codable, Sendable { case grayscaleIntensity, alpha }
-    static let version = "mask-foreground-v1"
-    let version: String
-    let channel: Channel
-    let width: Int
-    let height: Int
-    let sourceIdentity: String
-    let origin: String
-    let polarity: String
-    let threshold: Int
-    let interpolation: String
-
-    static func make(mask: CGImage, sourceIdentity: String) throws -> Self {
-        let channel = try SubjectMaskForeground.channel(mask)
-        return .init(version: version, channel: channel, width: mask.width, height: mask.height,
-                     sourceIdentity: sourceIdentity, origin: "top-left-source-raster", polarity: "white-or-opaque-foreground",
-                     threshold: 16, interpolation: "none-no-resize")
-    }
-
-    func validate(mask: CGImage, sourceIdentity: String) throws {
-        guard try self == (Self.make(mask: mask, sourceIdentity: sourceIdentity)) else {
-            throw SubjectMaskDecodingError.unsafeRegistration
-        }
-    }
-}
-
 nonisolated enum SubjectMaskDecodingError: String, Error, LocalizedError {
     case unsupportedEncoding, unsafeRegistration, emptyForeground, insufficientUsablePixels
     var errorDescription: String? {
@@ -38,9 +9,10 @@ nonisolated enum SubjectMaskDecodingError: String, Error, LocalizedError {
 }
 
 nonisolated struct SubjectMaskForeground: Sendable {
+    /// Which channel of the mask raster holds the subject.
+    enum Channel: String, Codable, Sendable { case grayscaleIntensity, alpha }
+
     let pixels: [UInt8]
-    let width: Int
-    let height: Int
     let foregroundCount: Int
     let bounds: CGRect?
     var totalCoverage: Float {
@@ -51,7 +23,7 @@ nonisolated struct SubjectMaskForeground: Sendable {
         totalCoverage >= 0.95
     }
 
-    static func channel(_ mask: CGImage) throws -> SubjectMaskContract.Channel {
+    static func channel(_ mask: CGImage) throws -> Channel {
         guard !mask.isMask, mask.bitsPerComponent == 8, mask.width > 0, mask.height > 0,
               mask.width <= Int.max / mask.height / 4 else { throw SubjectMaskDecodingError.unsupportedEncoding }
         if mask.colorSpace?.model == .monochrome, mask.alphaInfo == .none, mask.bitsPerPixel == 8 {
@@ -99,7 +71,7 @@ nonisolated struct SubjectMaskForeground: Sendable {
                 maxX = max(maxX, x); maxY = max(maxY, y)
             }
         }
-        return .init(pixels: foreground, width: width, height: height, foregroundCount: count,
+        return .init(pixels: foreground, foregroundCount: count,
                      bounds: count == 0 ? nil : CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1))
     }
 }

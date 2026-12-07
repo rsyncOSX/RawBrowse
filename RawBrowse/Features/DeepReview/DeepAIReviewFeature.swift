@@ -101,9 +101,6 @@ nonisolated struct DeepAIReviewCandidate: Equatable, Identifiable, Sendable {
     let autofocusInsideMask: Bool?
     /// A usable mask from the requested prompt; does not verify subject anatomy.
     let promptVerified: Bool?
-    var requestedPromptObtained: Bool? {
-        promptVerified
-    }
 
     let usedFallbackMask: Bool
     let issues: [DeepAIReviewCandidateIssue]
@@ -119,12 +116,6 @@ nonisolated struct DeepAIReviewResult: Equatable, Sendable {
     let reasons: [DeepAIReviewReason]
     let cautions: [DeepAIReviewCandidateIssue]
     let timestamp: Date
-
-    var recommendedCandidate: DeepAIReviewCandidate? {
-        recommendedFileID.flatMap { id in
-            candidates.first { $0.fileID == id }
-        }
-    }
 }
 
 nonisolated struct DeepAIReviewProgress: Equatable, Sendable {
@@ -294,10 +285,6 @@ final class DeepAIReviewFeature {
         } onCancel: {
             task.cancel()
         }
-    }
-
-    func start(_ request: DeepAIReviewRequest) async {
-        await startPreparing(groupID: request.groupID, totalCount: request.candidates.count) { request }
     }
 
     func startPreparing(
@@ -506,17 +493,6 @@ nonisolated struct RawBrowseDeepAIReviewPipeline: DeepAIReviewServicing, Sendabl
 
         try Task.checkCancellation()
         return Self.makeResult(request: request, candidates: completed)
-    }
-
-    nonisolated static func selectedCandidateCount(
-        from totalCount: Int,
-        scope: DeepAIReviewScope,
-    ) -> Int {
-        switch scope {
-        case .automatic: min(totalCount, 12)
-        case .fast: min(totalCount, 8)
-        case .full: totalCount
-        }
     }
 
     nonisolated static func promptAttempts(
