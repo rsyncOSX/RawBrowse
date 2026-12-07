@@ -39,7 +39,7 @@ shared infrastructure supports folder access and image loading.
 - Recursively and incrementally index a selected catalog into its hidden `.clipbench` directory.
 - Search locally with natural-language descriptions and show thumbnail/path results.
 - Adjust the semantic result limit in steps of ten (default 50, range 10–500).
-- Enrich SAM 3 Deep Review with CLIP subject labels, EXIF autofocus points, and a whole-frame sharpness score.
+- Enrich SAM 3 Deep Review with CLIP subject labels, EXIF autofocus points, and a PhotoAnalysisKit focus score that Automatic scope uses to pick the sharpest frames of a burst.
 - Choose Automatic, Fast, or Full scope when running SAM 3 Deep Review over a selection.
 
 ## AI models and settings

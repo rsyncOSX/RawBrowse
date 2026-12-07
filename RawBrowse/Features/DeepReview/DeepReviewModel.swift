@@ -66,9 +66,11 @@ final class DeepReviewModel {
             let preparationFiles = scope == .fast ? Array(files.prefix(8)) : files
             let labels = await classify(preparationFiles.map(\.url))
             try Task.checkCancellation()
-            var candidates: [DeepAIReviewInputCandidate] = []
-            candidates.reserveCapacity(preparationFiles.count)
-            for (index, file) in preparationFiles.enumerated() {
+            var focusPoints: [CGPoint?] = []
+            var measurements: [BurstSharpnessMeasurement?] = []
+            focusPoints.reserveCapacity(preparationFiles.count)
+            measurements.reserveCapacity(preparationFiles.count)
+            for file in preparationFiles {
                 try Task.checkCancellation()
                 async let metadata = BrowserImageLoader.shared.metadata(for: file.url)
                 async let thumbnail = BrowserImageLoader.shared.thumbnail(for: file.url, targetSize: 1024)
@@ -77,16 +79,27 @@ final class DeepReviewModel {
                 let focusPoint = loadedMetadata?.focusPoint.map {
                     CGPoint(x: CGFloat($0.normalizedX), y: CGFloat($0.normalizedY))
                 }
-                let sharpness = loadedThumbnail.flatMap {
-                    $0.cgImage(forProposedRect: nil, context: nil, hints: nil)
-                }.flatMap(WholeImageSharpnessScorer.score)
-                candidates.append(DeepAIReviewInputCandidate(
-                    fileID: file.id, fileName: file.name, url: file.url, burstRank: index + 1,
-                    normalSharpnessScore: sharpness, subjectLabel: labels[file.url.standardizedFileURL],
-                    normalizedAFPoint: focusPoint,
-                ))
+                var measurement: BurstSharpnessMeasurement?
+                if let image = loadedThumbnail?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+                    measurement = await BurstSharpnessScorer.measure(
+                        image: image, iso: loadedMetadata?.isoValue,
+                        aperture: loadedMetadata?.apertureValue, normalizedAFPoint: focusPoint,
+                    )
+                    try Task.checkCancellation()
+                }
+                focusPoints.append(focusPoint)
+                measurements.append(measurement)
             }
-            return candidates
+            // Sharpness is only comparable within this burst, so scores are made
+            // relative to its sharpest frame once every frame has been measured.
+            let sharpness = BurstSharpnessScorer.relativeScores(measurements)
+            return preparationFiles.enumerated().map { index, file in
+                DeepAIReviewInputCandidate(
+                    fileID: file.id, fileName: file.name, url: file.url, burstRank: index + 1,
+                    normalSharpnessScore: sharpness[index], subjectLabel: labels[file.url.standardizedFileURL],
+                    normalizedAFPoint: focusPoints[index],
+                )
+            }
         }
     }
 }
