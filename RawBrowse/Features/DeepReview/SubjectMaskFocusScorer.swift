@@ -199,9 +199,10 @@ nonisolated struct SubjectMaskFocusScorer: SubjectMaskFocusScoring, Sendable {
         }
         guard count > 0 else { return max(0, p90 - p20) }
 
-        let bandMean = sum / Float(count)
-        let densityFactor = min(1.0, (Float(count) / Float(sorted.count)) / 0.06)
-        return bandMean * densityFactor
+        // No density penalty: the p90–p97 band always holds at least ~7 % of the
+        // samples, so a "< 6 % → penalise" factor would always be 1.0
+        // (matches PhotoAnalysisKit 1.4.2).
+        return sum / Float(count)
     }
 
     private nonisolated static func microContrast(_ samples: [Float]) -> Float {
