@@ -37,7 +37,7 @@ struct CLIPIndexesSettingsTab: View {
                         }
                     } else {
                         Button(indexButtonTitle, systemImage: "square.stack.3d.up") {
-                            clip.startIndexingSelectedFolder()
+                            clip.requestIndexingSelectedFolder(origin: .settings)
                         }
                         .disabled(!clip.canIndexSelectedFolder)
                     }
@@ -47,6 +47,7 @@ struct CLIPIndexesSettingsTab: View {
             }
         }
         .formStyle(.grouped)
+        .clipAbsorptionConfirmation(origin: .settings)
         .task {
             guard !clip.isIndexing else { return }
             clip.validateSelectedFolderCLIPIndex()

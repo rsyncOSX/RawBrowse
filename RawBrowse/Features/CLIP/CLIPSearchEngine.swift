@@ -182,17 +182,29 @@ final nonisolated class CLIPSearchEngine: Sendable {
         }
     }
 
+    /// Builds or updates the index for `directory`. Entries from the indexes
+    /// stored in `absorbing` (nested folders) are reused when their files are
+    /// unchanged; the directory's own entries win on conflicts.
     @concurrent func synchronize(
         directory: URL,
+        absorbing nestedDirectories: [URL] = [],
         progress: (@Sendable (CLIPIndexingProgress) async -> Void)? = nil,
     ) async throws -> CLIPIndexSummary {
         let sources = try CLIPImageDiscovery.sources(in: directory)
         let oldIndex = try await indexStore.load(compatibleWith: provider.backendDescriptor)
-        let oldEntries = Dictionary(
-            uniqueKeysWithValues: (oldIndex?.entries ?? []).map {
-                ($0.fingerprint.standardizedPath, $0)
-            },
-        )
+        var absorbed: [[CLIPIndexEntry]] = []
+        for nested in nestedDirectories {
+            try Task.checkCancellation()
+            let store = CLIPIndexStore(fileURL: CLIPIndexPaths.defaultIndexURL(
+                directory: nested,
+                modelFingerprint: provider.backendDescriptor.modelFingerprint,
+            ))
+            // An unreadable or incompatible nested index only means more embedding work.
+            if let index = try? await store.load(compatibleWith: provider.backendDescriptor) {
+                absorbed.append(index.entries)
+            }
+        }
+        let oldEntries = CLIPIndexReuse.entriesByPath(own: oldIndex?.entries ?? [], absorbed: absorbed)
         var entries: [CLIPIndexEntry] = []
         var pending: [AIImageSource] = []
 
@@ -333,9 +345,33 @@ final nonisolated class CLIPSearchEngine: Sendable {
     }
 }
 
+nonisolated enum CLIPIndexReuse {
+    /// Candidate entries for reuse, keyed by standardized path. Entries from
+    /// `own` replace absorbed ones for the same path; among absorbed indexes the
+    /// first one listed wins.
+    static func entriesByPath(
+        own: [CLIPIndexEntry],
+        absorbed: [[CLIPIndexEntry]],
+    ) -> [String: CLIPIndexEntry] {
+        var entries: [String: CLIPIndexEntry] = [:]
+        for entry in absorbed.reversed().joined() {
+            entries[entry.fingerprint.standardizedPath] = entry
+        }
+        for entry in own {
+            entries[entry.fingerprint.standardizedPath] = entry
+        }
+        return entries
+    }
+}
+
 nonisolated enum CLIPIndexPaths {
+    /// The hidden folder holding a directory's indexes, one file per model.
+    static func indexFolderURL(directory: URL) -> URL {
+        directory.appendingPathComponent(".clipbench", isDirectory: true)
+    }
+
     static func containsIndex(in directory: URL) -> Bool {
-        let indexDirectory = directory.appendingPathComponent(".clipbench", isDirectory: true)
+        let indexDirectory = indexFolderURL(directory: directory)
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: indexDirectory,
             includingPropertiesForKeys: [.isRegularFileKey],
@@ -352,8 +388,7 @@ nonisolated enum CLIPIndexPaths {
     static func defaultIndexURL(directory: URL, modelFingerprint: String) -> URL {
         let digest = SHA256.hash(data: Data(modelFingerprint.utf8))
         let hash = digest.prefix(16).map { String(format: "%02x", $0) }.joined()
-        return directory
-            .appendingPathComponent(".clipbench", isDirectory: true)
+        return indexFolderURL(directory: directory)
             .appendingPathComponent("clip-\(hash).clipindex")
     }
 }

@@ -151,6 +151,7 @@ private struct SidebarIndexPanel: View {
         }
         .padding(10)
         .background(.bar)
+        .clipAbsorptionConfirmation(origin: .sidebar)
     }
 
     @ViewBuilder
@@ -208,7 +209,7 @@ private struct SidebarIndexPanel: View {
     @ViewBuilder
     private func indexButton(_ title: String, directory: URL, prominent: Bool) -> some View {
         let button = Button {
-            clip.startIndexing(directory: directory)
+            clip.requestIndexing(directory: directory)
         } label: {
             Label(title, systemImage: "square.stack.3d.up")
                 .frame(maxWidth: .infinity)

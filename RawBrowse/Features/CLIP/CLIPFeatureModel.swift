@@ -2,6 +2,36 @@ import CoreAICLIPBackend
 import Foundation
 import Observation
 
+/// Where an indexing request came from, so only that view asks for confirmation.
+enum CLIPIndexingOrigin: Equatable, Sendable {
+    case sidebar
+    case settings
+}
+
+/// Indexing that waits for the user to confirm that indexes in subfolders of
+/// `directory` are absorbed and moved to the Trash.
+struct CLIPPendingIndexAbsorption: Equatable, Identifiable, Sendable {
+    let directory: URL
+    let nestedDirectories: [URL]
+    let origin: CLIPIndexingOrigin
+
+    var id: URL {
+        directory
+    }
+
+    /// Nested folders named relative to `directory`, such as "2026/Birds";
+    /// at most `limit`, then "and N more".
+    func nestedFolderList(limit: Int = 3) -> String {
+        let base = directory.standardizedFileURL.pathComponents.count
+        let names = nestedDirectories.map {
+            $0.standardizedFileURL.pathComponents.dropFirst(base).joined(separator: "/")
+        }
+        let shown = names.prefix(limit).joined(separator: ", ")
+        let hidden = names.count - min(limit, names.count)
+        return hidden > 0 ? "\(shown) and \(hidden) more" : shown
+    }
+}
+
 @Observable @MainActor
 final class CLIPFeatureModel {
     let settingsModel: SettingsModel
@@ -16,6 +46,17 @@ final class CLIPFeatureModel {
     private(set) var indexStatuses: [URL: CLIPIndexStatus] = [:]
     /// Whether a folder holds its own index. Replaceable in tests.
     @ObservationIgnored var folderHasIndex: (URL) -> Bool = CLIPIndexPaths.containsIndex(in:)
+    /// Finds indexes below a folder. Runs off the main actor; replaceable in tests.
+    @ObservationIgnored var findNestedIndexes: @Sendable (URL) throws -> [URL] = {
+        try CLIPIndexScope.nestedIndexDirectories(under: $0)
+    }
+    /// Removes an absorbed `.clipbench` folder. Replaceable in tests.
+    @ObservationIgnored var removeIndexFolder: (URL) throws -> Void = CLIPFeatureModel.moveIndexFolderToTrash
+    /// Indexing waiting for confirmation because nested indexes would be absorbed.
+    private(set) var pendingIndexAbsorption: CLIPPendingIndexAbsorption?
+    /// True while looking for nested indexes before indexing starts.
+    private(set) var isPreparingIndexing = false
+    @ObservationIgnored private var nestedIndexLookupTask: Task<Void, Never>?
     var catalogURLs: [URL] = []
     @ObservationIgnored var displayedFilesChanged: (@MainActor () -> Void)?
     @ObservationIgnored var indexPresenceChanged: (@MainActor (URL, Bool) -> Void)?
@@ -89,6 +130,7 @@ final class CLIPFeatureModel {
         !isRuntimeSuspended && defaultIndexingDirectoryURL != nil
             && clipProvider != nil
             && !isIndexing
+            && !isPreparingIndexing
             && !isSearching
     }
 
@@ -188,13 +230,60 @@ final class CLIPFeatureModel {
         }
     }
 
-    func startIndexingSelectedFolder() {
+    func requestIndexingSelectedFolder(origin: CLIPIndexingOrigin = .sidebar) {
         guard let directory = defaultIndexingDirectoryURL else { return }
-        startIndexing(directory: directory)
+        requestIndexing(directory: directory, origin: origin)
+    }
+
+    /// Indexes `directory`, first asking for confirmation when indexes in its
+    /// subfolders would be absorbed (see `pendingIndexAbsorption`).
+    @discardableResult
+    func requestIndexing(directory: URL, origin: CLIPIndexingOrigin = .sidebar) -> Task<Void, Never>? {
+        let directory = directory.standardizedFileURL
+        guard !isRuntimeSuspended, !isIndexing, !isPreparingIndexing else { return nil }
+        pendingIndexAbsorption = nil
+        isPreparingIndexing = true
+        let find = findNestedIndexes
+        let access = CatalogAccess.shared.lease(for: directory)
+        let task = Task { [weak self] in
+            let result = await Task.detached {
+                withExtendedLifetime(access) { Result { try find(directory) } }
+            }.value
+            guard let self else { return }
+            isPreparingIndexing = false
+            nestedIndexLookupTask = nil
+            guard !Task.isCancelled, !isRuntimeSuspended else { return }
+            switch result {
+            case let .success(nested) where nested.isEmpty:
+                startIndexing(directory: directory)
+            case let .success(nested):
+                pendingIndexAbsorption = CLIPPendingIndexAbsorption(
+                    directory: directory,
+                    nestedDirectories: nested,
+                    origin: origin,
+                )
+            case let .failure(error):
+                clipFeatureError = String(describing: error)
+            }
+        }
+        nestedIndexLookupTask = task
+        return task
+    }
+
+    /// Starts the confirmed indexing; its nested indexes are absorbed.
+    func confirmIndexing(_ pending: CLIPPendingIndexAbsorption) {
+        pendingIndexAbsorption = nil
+        startIndexing(directory: pending.directory, absorbing: pending.nestedDirectories)
+    }
+
+    func cancelPendingIndexing() {
+        pendingIndexAbsorption = nil
     }
 
     /// Builds or updates the index stored in `directory`, covering its subtree.
-    func startIndexing(directory: URL) {
+    /// Entries of the indexes in `nestedDirectories` are reused, and those
+    /// indexes are removed once the new index is saved.
+    func startIndexing(directory: URL, absorbing nestedDirectories: [URL] = []) {
         let directory = directory.standardizedFileURL
         guard !isRuntimeSuspended, !isIndexing else { return }
         guard let provider = clipProvider
@@ -215,9 +304,12 @@ final class CLIPFeatureModel {
         hasCompatibleCLIPIndex = false
         clipIndexStatus = .checking(directory)
         let access = CatalogAccess.shared.lease(for: directory)
-        beginIndexing(directory: directory, operationID: operationID) { [self] in
+        beginIndexing(directory: directory, absorbing: nestedDirectories, operationID: operationID) { [self] in
             defer { withExtendedLifetime(access) {} }
-            return try await engine.synchronize(directory: directory) { [weak self] progress in
+            return try await engine.synchronize(
+                directory: directory,
+                absorbing: nestedDirectories,
+            ) { [weak self] progress in
                 await self?.publishIndexingProgress(progress, operationID: operationID)
             }
         }
@@ -227,6 +319,7 @@ final class CLIPFeatureModel {
     @discardableResult
     func beginIndexing(
         directory: URL,
+        absorbing nestedDirectories: [URL] = [],
         operationID: UUID = UUID(),
         operation: @escaping @MainActor () async throws -> CLIPIndexSummary,
     ) -> Task<Void, Never>? {
@@ -261,6 +354,9 @@ final class CLIPFeatureModel {
                 try Task.checkCancellation()
                 guard indexingID == operationID else { return }
                 recordIndexSummary(summary, for: directory)
+                // Only after the parent index is saved: a cancelled or failed run
+                // leaves every nested index in place.
+                removeAbsorbedIndexes(nestedDirectories)
             } catch is CancellationError {
                 // Ownership is released only by the cleanup above.
             } catch {
@@ -275,6 +371,42 @@ final class CLIPFeatureModel {
         indexSummaries[directory.standardizedFileURL] = summary
         settingsModel.values.lastIndexedDirectoryPath = directory.path
         settingsModel.persistSettings()
+    }
+
+    /// Removes the indexes absorbed into a parent index and forgets their state.
+    func removeAbsorbedIndexes(_ directories: [URL]) {
+        var failures: [String] = []
+        for directory in directories.map(\.standardizedFileURL) {
+            do {
+                try removeIndexFolder(CLIPIndexPaths.indexFolderURL(directory: directory))
+            } catch {
+                failures.append("\(directory.path): \(error.localizedDescription)")
+                continue
+            }
+            catalogIndexValidationTasks.removeValue(forKey: directory)?.cancel()
+            catalogCLIPIndexes.removeValue(forKey: directory)
+            indexSummaries[directory] = nil
+            indexPresenceChanged?(directory, false)
+        }
+        if !failures.isEmpty {
+            clipFeatureError = "The new index is saved, but these replaced indexes could not be removed:\n"
+                + failures.joined(separator: "\n")
+        }
+    }
+
+    /// Moves a `.clipbench` folder to the Trash. If the Trash is unavailable,
+    /// renames it so it no longer counts as an index.
+    nonisolated static func moveIndexFolderToTrash(_ folder: URL) throws {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: folder.path) else { return }
+        do {
+            try fileManager.trashItem(at: folder, resultingItemURL: nil)
+        } catch {
+            let stamp = Int(Date.now.timeIntervalSince1970)
+            let renamed = folder.deletingLastPathComponent()
+                .appendingPathComponent(".clipbench-absorbed-\(stamp)", isDirectory: true)
+            try fileManager.moveItem(at: folder, to: renamed)
+        }
     }
 
     func cancelIndexing() {
@@ -585,6 +717,8 @@ final class CLIPFeatureModel {
 
     func resetCLIPIndexSelection() {
         cancelIndexing()
+        nestedIndexLookupTask?.cancel()
+        pendingIndexAbsorption = nil
         indexValidationTask?.cancel()
         searchRunner.cancel()
         indexValidationID = UUID()
