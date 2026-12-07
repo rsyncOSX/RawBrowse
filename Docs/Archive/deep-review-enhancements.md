@@ -1,6 +1,6 @@
 # Enhancing SAM 3 and Qwen in RawBrowse
 
-> **Archived idea list (October 2026).** Partly implemented: Deep Review now uses CLIP subject labels, autofocus points and PhotoAnalysisKit sharpness, and the Automatic scope reviews the 12 sharpest frames (see [Architecture › SAM 3 Deep Review](../ARCHITECTURE.md#13-sam-3-deep-review)). Qwen analysis is not part of RawBrowse.
+> **Archived idea list (October 2026).** Partly implemented: Deep Review now uses CLIP subject labels, autofocus points and PhotoAnalysisKit sharpness, and the Automatic scope reviews the 12 sharpest frames. Since version 1.1.9 it runs as **Find Sharpest** from the main window and shows verdicts on the thumbnails (see [Architecture › SAM 3 Deep Review](../ARCHITECTURE.md#13-sam-3-deep-review)). Qwen analysis is not part of RawBrowse.
 
 The best direction is to turn the three models into a staged photo-culling pipeline rather than exposing them as three independent tools:
 

@@ -8,7 +8,7 @@ RawBrowse is a fast, private photo browser for macOS. It shows RAW files, includ
 
 - **Browse** your home folder and disks straight from the sidebar, with thumbnails, a full-screen zoom view, EXIF data, focus points and histograms.
 - **Search** your photos by describing them ("a heron landing on water") or find visually similar shots, using a local CLIP model.
-- **Pick the sharpest frame** in a burst with Deep Review, which uses Meta's SAM 3 to find the subject and measure its detail.
+- **Pick the sharpest frame** in a burst with Find Sharpest, which uses Meta's SAM 3 to find the subject and compare how sharp it is.
 - **Edit RAW files** non-destructively with Apple's RAW 9 decoder and export to common formats.
 
 RawBrowse never changes your original photos and never uploads them.
@@ -92,7 +92,7 @@ In zoom view, switch from **JPG** to **RAW 9** when Apple's RAW decoder supports
 
 ## AI features
 
-All AI runs on your Mac with Apple's Core AI.
+All AI runs on your Mac with Apple's Core AI. Search, Find Similar and Find Sharpest are also listed in the **AI** menu.
 
 ### AI models
 
@@ -100,8 +100,8 @@ Open **RawBrowse › Settings › AI Models**, then **Download AI Models**:
 
 | Model | Used for | Notes |
 |---|---|---|
-| DataComp CLIP | Text search, Find Similar, subject labels for Deep Review | |
-| Meta SAM 3 | Deep Review subject masks | Requires accepting the SAM licence first |
+| DataComp CLIP | Text search, Find Similar, subject labels for Find Sharpest | |
+| Meta SAM 3 | Find Sharpest subject masks | Requires accepting the SAM licence first |
 
 Models download from [rsyncOSX/AI-models](https://github.com/rsyncOSX/AI-models) using its `manifest.json`. Every file is checked against the manifest's size and SHA-256 before the model is installed. Downloads show progress and can be cancelled, retried, removed and shown in Finder. If the manifest isn't published, the app says so.
 
@@ -112,11 +112,12 @@ CLIP search needs an index. An index is stored in a hidden `.clipbench` folder i
 1. Select a photo folder. Its sidebar row shows its index status:
    - green **CLIP**: the folder has an up-to-date index;
    - amber **CLIP · N new**: N photos were added or changed since indexing;
-   - a green check: an index in a folder above covers it;
    - dashed **No index**: a favorite that no index covers.
+
+   Folders inside an indexed folder show no badge; the panel at the bottom of the sidebar says which index covers the selected folder.
 2. Use the panel at the bottom of the sidebar: **Create Index Here**, **Update Index** or **Rebuild Index**. Indexing never starts by itself. Home and whole disks can't be indexed; choose a photo folder inside them.
-3. Open **Workspace › AI Workspace** (⌘2), describe what you're looking for and choose **Search Images**. Results replace the grid until you clear them.
-4. Select a photo and choose **Find Similar** to rank visually similar photos.
+3. Type what you're looking for in the search field in the toolbar (⌘F) and press Return. Results replace the grid; clear the field or choose **Back to Folder** to return.
+4. Right-click a photo and choose **Find Similar Images** (⇧⌘F) to rank visually similar photos.
 
 Each folder is covered by one index. If you index a folder whose subfolders already have their own indexes, RawBrowse asks first, reuses their work for photos that haven't changed, and moves the old `.clipbench` folders to the Trash once the new index is saved. Cancelling leaves them as they were.
 
@@ -124,23 +125,28 @@ Each folder is covered by one index. If you index a folder whose subfolders alre
 
 CLIP indexing currently covers JPEG, PNG, HEIC/HEIF, TIFF and Sony ARW, which is fewer formats than the browser shows.
 
-### Deep Review
+### Find Sharpest
 
-Select a burst of similar photos and choose **Review Selection**. Deep Review:
+Select two or more frames of a burst and choose **Find Sharpest** in the bar below the grid (⇧⌘S). The button appears once the SAM 3 model is installed. Find Sharpest:
 
 1. measures the sharpness of each frame with PhotoAnalysisKit, using the camera's autofocus point and ISO;
 2. labels the subject with CLIP (bird, person, animal, …);
 3. finds the subject with SAM 3 and measures the detail inside it;
-4. ranks the frames and says how confident it is.
+4. compares each frame with the sharpest one.
 
-**Automatic** reviews the 12 sharpest frames, **Fast** the first 8 and **Full** all of them. Presets aim at the whole subject or at the head or face.
+Progress and **Cancel** show in the bar below the grid while it runs. When it finishes, each reviewed thumbnail gets a verdict: **Sharpest**, **Nearly as sharp** (within 5 %, too close to call), **Slightly softer**, **Soft**, or **No subject**. A warning sign means focus may be on the background, or the AF point is off the subject; hover the badge for details. The sharpest frame is focused, and the rest of the selection stays selected.
+
+To compare frames yourself, press Return to open zoom, press S to show the subject outline, and use the arrow keys to move between frames. With more than 12 frames selected, the 12 sharpest are reviewed.
 
 ## Keyboard shortcuts
 
 | Where | Shortcut | Action |
 |---|---|---|
-| Anywhere | ⌘1 / ⌘2 | Image Browser / AI Workspace |
+| Anywhere | ⌘1 | Image Browser |
 | Anywhere | ⇧⌘R | Refresh folder |
+| Anywhere | ⌘F | Search by description |
+| Anywhere | ⇧⌘F | Find similar images |
+| Anywhere | ⇧⌘S | Find sharpest frame in the selection |
 | Sidebar | ↑ ↓ / ← → | Move between folders / collapse and expand |
 | Grid | Arrow keys, N, P | Change selection |
 | Grid | Return | Open in zoom |
@@ -149,6 +155,7 @@ Select a burst of similar photos and choose **Review Selection**. Deep Review:
 | Zoom | P | Image-only view (zoom and pan stay active) |
 | Zoom | E | Histogram and EXIF |
 | Zoom | A | Autofocus point |
+| Zoom | S | Subject outline from Find Sharpest |
 | Zoom | + / − | Zoom in / out |
 | Zoom | Esc | Close zoom |
 
@@ -244,7 +251,7 @@ Packages are pinned to exact versions in the Xcode project. Resolved revisions a
 |---|---:|---|
 | [RawParserKit](https://github.com/rsyncOSX/RawParserKit) | 1.3.3 | RAW formats, thumbnails, embedded previews, metadata and focus points |
 | [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) | 3.1.0 | Core AI CLIP and SAM 3, embeddings, subject masks and workflow contracts |
-| [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.2 | Sharpness measurement for Deep Review |
+| [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.2 | Sharpness measurement for Find Sharpest |
 | [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.5 | Close-ups, detected faces and animal landmarks |
 | [RawCullCore](https://github.com/rsyncOSX/RawCullCore) | 1.1.5 | Luminance histogram |
 

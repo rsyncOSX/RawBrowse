@@ -2,7 +2,7 @@
 
 This document explains how RawBrowse works internally: how the app is put together, who owns which state, how a folder becomes a grid of thumbnails, how CLIP search and SAM 3 Deep Review run, and where everything is stored. It is written for developers who want to change the app. File paths are relative to the repository root.
 
-Last reviewed for version 1.1.8 (December 2026).
+Last reviewed for version 1.1.9 (December 2026).
 
 ## Contents
 
@@ -33,7 +33,7 @@ Last reviewed for version 1.1.8 (December 2026).
 
 RawBrowse is a sandboxed macOS SwiftUI app (Swift 6, macOS 27, Apple Silicon). It has four layers:
 
-- **Scenes and views**: the main browser window, the AI Workspace window, Settings and About.
+- **Scenes and views**: the main browser window, Settings and About.
 - **Feature models**: `@Observable @MainActor` classes, one per feature, that own state and coordinate work.
 - **Infrastructure**: shared actors for image loading, caching, folder access and task ownership.
 - **Swift packages**: RAW parsing, Core AI inference (CLIP, SAM 3), image analysis and close-up evidence.
@@ -42,7 +42,6 @@ RawBrowse is a sandboxed macOS SwiftUI app (Swift 6, macOS 27, Apple Silicon). I
 flowchart TB
     subgraph Scenes["Scenes (SwiftUI)"]
         Main["Main window<br/>FileBrowserView"]
-        AIW["AI Workspace window<br/>BrowserAIWorkspaceView"]
         Set["Settings<br/>SettingsView"]
     end
 
@@ -94,13 +93,13 @@ Everything runs on the Mac. The only network access is the optional download of 
 
 | Folder | Contents |
 |---|---|
-| `RawBrowse/Main` | App entry point (`RawBrowseApp`), `AppDelegate` (quit handling), menu commands, the composition root `FileBrowserViewModel`, and `BrowserWorkspaceEnvironment`, which injects every model into a scene. |
+| `RawBrowse/Main` | App entry point (`RawBrowseApp`), `AppDelegate` (quit handling), menu commands, the composition root `FileBrowserViewModel` (its AI actions are in `FileBrowserViewModel+AI.swift`), and `BrowserWorkspaceEnvironment`, which injects every model into a scene. |
 | `RawBrowse/Features/Browser` | Folder tree, file list, grid, selection, histogram, sidebar and the remembered-folder store. |
 | `RawBrowse/Features/Browser/Sidebar` | Sidebar view and rows, Favorites/Locations rows, Home and disk discovery, the access panel, CLIP badges and the index panel. |
 | `RawBrowse/Features/Zoom` | Zoom overlay, focus-point markers, metadata panel, XMP rating reader. |
 | `RawBrowse/Features/RAW9` | RAW 9 adjustments, preview renderer, sidecar store, crop editor and export queue. |
 | `RawBrowse/Features/CLIP` | CLIP model loading, index files, index scope, indexing, semantic and similarity search. |
-| `RawBrowse/Features/DeepReview` | SAM 3 Deep Review: runtime, controller, pipeline, sharpness and subject-detail scoring, sheet UI. |
+| `RawBrowse/Features/DeepReview` | SAM 3 Deep Review (Find Sharpest): runtime, controller, pipeline, sharpness and subject-detail scoring, verdicts and the thumbnail badge. |
 | `RawBrowse/Features/CloseUps` | Adapters between the browser and PhotoEvidenceKit's close-up, face and landmark views. |
 | `RawBrowse/Features/ModelDownloads` | Model catalog, GitHub manifest download service, licence acceptance, download UI. |
 | `RawBrowse/Features/Settings` | `BrowserSettings`, persistence, memory diagnostics and the Settings tabs. |
@@ -120,18 +119,20 @@ Each feature folder holds its own model, support types and views. A feature neve
 
 ### 3.1 Scenes
 
-`RawBrowseApp` declares four scenes:
+`RawBrowseApp` declares three scenes:
 
 | Scene | ID | Root view |
 |---|---|---|
 | Main window | `main-window` | `FileBrowserView` |
-| AI Workspace | `ai-workspace` | `BrowserAIWorkspaceView` |
 | Settings | (Settings scene) | `SettingsView` |
 | About | `about-window` | `AboutRawBrowseView` |
 
-The app owns one `FileBrowserViewModel` in `@State`. Every scene except About applies `.browserWorkspace(viewModel)`, which puts the root and all its feature models into the SwiftUI environment. All windows therefore share the same models: selecting a photo in the main window is immediately visible in the AI Workspace.
+The app owns one `FileBrowserViewModel` in `@State`. Every scene except About applies `.browserWorkspace(viewModel)`, which puts the root and all its feature models into the SwiftUI environment, so the main window and Settings share the same models.
 
-`RawBrowseCommands` adds the **Workspace** menu: Refresh Folder (⇧⌘R), Image Browser (⌘1) and AI Workspace (⌘2).
+All AI actions run in the main window; there is no separate AI window. `RawBrowseCommands` adds two menus:
+
+- **Workspace**: Refresh Folder (⇧⌘R) and Image Browser (⌘1).
+- **AI**: Search by Description… (⌘F, focuses the toolbar search field), Find Similar Images (⇧⌘F) and Find Sharpest (⇧⌘S).
 
 ### 3.2 Launch
 
@@ -204,7 +205,7 @@ The root also implements the operations that span several features:
 | `requestAccess(to:)` | Show the access panel and add the granted folder (see [6.4](#64-granting-access-to-a-location)). |
 | `addFavorite(_:)`, `removeRootCatalog(_:)`, `clearRememberedCatalogs()` | Change remembered folders and reset the features that depended on them. |
 | `openZoom`, `navigateSelection(by:)` | Move the selection and keep Zoom in step. |
-| `startDeepReview(...)` | Hold access leases for the selected files and pass CLIP labels to Deep Review. |
+| `searchByDescription()`, `findSimilar(to:)`, `findSharpest()` | The AI actions, in `FileBrowserViewModel+AI.swift`. Search and Find Similar report why they can't run (`CLIPFeatureModel.searchUnavailableReason`). Find Sharpest holds access leases for the selected files, passes CLIP labels to Deep Review and focuses the sharpest frame when the run finishes, if the selection is unchanged. |
 | `prepareForTermination()` | The quit sequence above. |
 
 The displayed file list is a single source of truth: `SelectionModel.displayedFiles` holds either the folder's files (`BrowserContentsModel.files`) or the semantic search results (`CLIPFeatureModel.semanticFiles`). The grid, Zoom navigation and Deep Review all read from it.
@@ -583,6 +584,8 @@ Details:
 - **Find Similar**: `CLIPSimilaritySearch.results(in:anchorURL:limit:)` ranks entries by similarity to the selected image's stored embedding, excluding the image itself.
 - **Subject labels**: `classifySubjects(in:)` scores a few prompts ("a photo of a bird", …) for Deep Review.
 
+Text search runs from the search field in the main window's toolbar (`.searchable` in `FileBrowserView`); clearing the field returns to the folder. Find Similar is on the thumbnail context menu and in the **AI** menu.
+
 Search always uses the index that covers the selected folder, so it searches that index's whole tree. The result limit is `semanticSearchLimit` (10–500, default 50).
 
 ### 12.6 Sidebar badges and panels
@@ -595,7 +598,7 @@ Search always uses the index that covers the selected folder, so it searches tha
 | `ownIndex(.needsUpdate(n))` amber "CLIP · n new" | Folder holds an index that needs an update. |
 | `ownIndex(.invalid)` red | Index cannot be used. |
 | `ownIndex(.unchecked)` plain "CLIP" | Index present but not validated yet. |
-| `inherited(owner)` green check | An index above covers the folder. |
+| `inherited(owner)` no badge | An index above covers the folder. The row stays clean; the sidebar panel names the covering index. |
 | `notIndexed` dashed "No index" | Top-level favorite with no coverage. |
 | `indexing` spinner | This folder is being indexed. |
 | `hidden` | Nested folder without coverage. |
@@ -604,7 +607,7 @@ Search always uses the index that covers the selected folder, so it searches tha
 
 ## 13. SAM 3 Deep Review
 
-Deep Review ranks a burst of similar photos by how sharp the subject is. It combines whole-frame sharpness (PhotoAnalysisKit), CLIP subject labels, the camera's autofocus point and a SAM 3 subject mask.
+Deep Review ranks a burst of similar photos by how sharp the subject is. It combines whole-frame sharpness (PhotoAnalysisKit), CLIP subject labels, the camera's autofocus point and a SAM 3 subject mask. Users see it as **Find Sharpest** in the main window.
 
 ```mermaid
 flowchart TD
@@ -620,19 +623,22 @@ flowchart TD
     Loop --> Dec["Decode image ≤ 2048 px"]
     Dec --> Mask["SAM 3 mask via SubjectMaskSelector<br/>prompts from preset and label"]
     Mask --> Score["SubjectMaskFocusScorer v3<br/>(edge energy inside the mask, ISO-aware)"]
-    Score --> Res["DeepAIReviewResult<br/>ranked candidates + confidence"]
+    Score --> Res["DeepAIReviewResult<br/>ranked candidates"]
+    Res --> Ver["DeepAIReviewAssessor<br/>verdicts + focus warnings"]
+    Ver --> Grid["Thumbnail badges<br/>sharpest frame focused"]
 ```
 
 Main types:
 
 - `DeepReviewModel`: activates SAM 3, prepares candidates and starts a run.
 - `DeepAIReviewRuntime`: installs `CoreAISAM3Provider` into a `SegmentationService` with memory and disk mask stores (`SubjectMaskRepository`, `SubjectMaskSelector`). Masks are cached at `~/Library/Caches/RawBrowse/SubjectMasks-v2`.
-- `DeepAIReviewController`: the observable state machine (`idle → preparing → running → completing → completed`, or `cancelled` / `failed`). It owns cancellation and run generations, and serves masks for the outline overlay.
+- `DeepAIReviewController`: the observable state machine (`idle → preparing → running → completing → completed`, or `cancelled` / `failed`). It owns cancellation and run generations, and serves masks for the Zoom subject outline. It also exposes what the main window shows: `runProgress` for the bottom bar, `failureMessage`, and `latestAssessmentsByFileID` for the thumbnail badges.
 - `RawBrowseDeepAIReviewPipeline` (in `DeepAIReviewFeature.swift`): the `@concurrent` loop that decodes each image, chooses prompt attempts (`promptAttempts(preset:subjectLabel:)`), gets the mask and scores it. Issues such as `poorMaskQuality` or `backgroundDetailDominated` are recorded per candidate.
-- **Confidence**: high when the winner leads by at least 12 % with a clean mask and local detail evidence; medium at 5 %; otherwise low.
+- `DeepAIReviewAssessor` (in `DeepAIReviewVerdict.swift`): turns scores into verdicts relative to the sharpest frame. **Sharpest**; **Nearly as sharp** at 95 % or more (too close to call); **Slightly softer** at 80 % or more; **Soft** below that; **No subject** when no score could be measured. It adds two focus warnings: background detail dominates, or the AF point lies outside a whole-subject mask (head and face masks are skipped, since an AF point on the body is expected there). `DeepAIReviewVerdictBadge` draws the verdict on the thumbnail.
+- **Confidence** (high, medium or low, from the winner's lead and mask evidence) is still computed in the result but is not shown; the verdicts replace it.
 - `SubjectMaskFocusScorer` is ported from RawCull; keep the two in step.
 
-Presets are Auto, Full Subject and Head/Face. Scopes are Automatic, Fast and Full.
+The pipeline supports presets (Auto, Full Subject, Head/Face) and scopes (Automatic, Fast, Full), but the app always uses Auto and Automatic, so there are no settings to choose.
 
 ## 14. Close-ups
 
@@ -733,7 +739,7 @@ Models take their dependencies as closures with production defaults, so tests ca
 | `BrowserImageLoader` | `fullSizeCache`, `extractPreview` |
 | Disk caches | `cacheDirectory`, `maximumBytes` |
 
-Main suites: catalog persistence and sidebar locations; sidebar keyboard navigation; feature ownership and cancellation (`FeatureOwnershipTests`, `ConcurrencyOwnershipTests`); thumbnails and caches; CLIP (`CLIPFeatureTests`, `CLIPIndexScopeTests`, `CLIPIndexAbsorptionTests`, `CLIPIndexListTests`, `SidebarIndexStateTests`); Deep Review scoring; RAW 9 sidecars, previews and the export queue; model downloads; close-ups; Zoom keyboard and focus-point handling.
+Main suites: catalog persistence and sidebar locations; sidebar keyboard navigation; feature ownership and cancellation (`FeatureOwnershipTests`, `ConcurrencyOwnershipTests`); thumbnails and caches; CLIP (`CLIPFeatureTests`, `CLIPIndexScopeTests`, `CLIPIndexAbsorptionTests`, `CLIPIndexListTests`, `SidebarIndexStateTests`); Deep Review scoring and Find Sharpest verdicts (`DeepAIReviewVerdictTests`); RAW 9 sidecars, previews and the export queue; model downloads; close-ups; Zoom keyboard and focus-point handling.
 
 ## 19. Package dependencies
 

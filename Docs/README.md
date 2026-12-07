@@ -2,7 +2,7 @@
 
 | Document | What it covers |
 |---|---|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | How RawBrowse works inside: app structure, state ownership, concurrency, the sandbox and folder access, the image pipeline and caches, RAW 9, CLIP, Deep Review, model downloads, storage and testing. Start here before changing the code. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How RawBrowse works inside: app structure, state ownership, concurrency, the sandbox and folder access, the image pipeline and caches, RAW 9, CLIP search, Find Sharpest (Deep Review), model downloads, storage and testing. Start here before changing the code. |
 | [Performance/](Performance/README.md) | The October 2026 performance investigation: plan, reports and raw measurements. |
 | [Archive/](#archive) | Design notes for work that is finished. Kept for history; the architecture document describes the current design. |
 
