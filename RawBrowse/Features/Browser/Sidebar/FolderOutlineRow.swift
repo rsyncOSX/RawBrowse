@@ -140,7 +140,9 @@ struct SidebarIndexBadgeView: View {
 
     var body: some View {
         switch badge {
-        case .hidden:
+        case .hidden, .inherited:
+            // Folders covered by an index higher up show no marker; the
+            // sidebar footer says which index they inherit from.
             EmptyView()
 
         case .indexing:
@@ -150,13 +152,6 @@ struct SidebarIndexBadgeView: View {
 
         case let .ownIndex(health):
             ownIndexLabel(health)
-
-        case let .inherited(owner):
-            Image(systemName: "checkmark.circle")
-                .font(.caption)
-                .foregroundStyle(badgeColor)
-                .help("Covered by the CLIP index in \(owner.lastPathComponent)")
-                .accessibilityLabel("Covered by the CLIP index in \(owner.lastPathComponent)")
 
         case .notIndexed:
             Text("No index")
@@ -176,10 +171,13 @@ struct SidebarIndexBadgeView: View {
         let (title, color, help): (String, Color, String) = switch health {
         case .unchecked:
             ("CLIP", .secondary, "This folder holds a CLIP index")
+
         case .current:
             ("CLIP", badgeColor, "CLIP index is up to date")
+
         case let .needsUpdate(count):
             (count > 0 ? "CLIP · \(count) new" : "CLIP · update", .orange, "CLIP index needs an update")
+
         case .invalid:
             ("CLIP · invalid", .red, "CLIP index can't be used; rebuild it")
         }

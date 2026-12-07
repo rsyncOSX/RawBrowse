@@ -22,7 +22,9 @@ final class ModelDownloadsModel {
     }
 
     func refreshCLIPModels(allowCancelled: Bool = false, finishingDownload: CLIPModelDownloadID? = nil) async {
-        if let finishingDownload { finishingDownloads.insert(finishingDownload) }
+        if let finishingDownload {
+            finishingDownloads.insert(finishingDownload)
+        }
         guard !isShuttingDown, removingModels.isEmpty else { return }
         clipModelRefreshGeneration &+= 1
         let generation = clipModelRefreshGeneration
@@ -34,6 +36,7 @@ final class ModelDownloadsModel {
             switch clipModelDownloadStates[id] {
             case .downloading, .validating:
                 states[id] = clipModelDownloadStates[id]
+
             default:
                 break
             }
@@ -122,7 +125,9 @@ final class ModelDownloadsModel {
         clipModelRefreshGeneration &+= 1
         let pending = Array(clipModelDownloadTasks.values)
         pending.forEach { $0.cancel() }
-        for task in pending { await task.value }
+        for task in pending {
+            await task.value
+        }
     }
 
     func resumeAfterCancelledTermination() async {

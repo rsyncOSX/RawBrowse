@@ -17,7 +17,9 @@ nonisolated enum CLIPIndexScope {
         }
         var current = folder
         while true {
-            if hasIndex(current) { return current }
+            if hasIndex(current) {
+                return current
+            }
             guard current != root else { return nil }
             let parent = current.deletingLastPathComponent().standardizedFileURL
             guard parent != current, parent.isEqualOrDescendant(of: root) else { return nil }

@@ -1,8 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Color of the "up to date" CLIP badge and the inherited-index checkmark in
-/// the sidebar, chosen in Settings and stored as a hex string in user defaults.
+/// Color of the "up to date" CLIP badge in the sidebar, chosen in Settings and stored as a hex string in user defaults.
 enum SidebarBadgeColor {
     static let storageKey = "sidebarIndexBadgeColor"
     /// Dark green that reads well on both light and dark sidebars.

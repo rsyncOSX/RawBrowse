@@ -1,5 +1,5 @@
-import Foundation
 import CoreGraphics
+import Foundation
 import PhotoEvidenceContracts
 import PhotoEvidenceEngine
 
@@ -10,7 +10,9 @@ actor BrowserCloseUpRenderer: CloseUpRendering {
 
     init(loadSource: @escaping @Sendable (BrowserCloseUpRenderPlan) async throws -> BrowserCloseUpDecodedImage = {
         try await BrowserCloseUpDecodedSource.load($0)
-    }) { self.loadSource = loadSource }
+    }) {
+        self.loadSource = loadSource
+    }
 
     func configure(_ plans: [BrowserCloseUpRenderPlan]) {
         self.plans = Dictionary(plans.map { ($0.frame.id, $0) }, uniquingKeysWith: { _, last in last })
@@ -47,7 +49,7 @@ actor BrowserCloseUpRenderer: CloseUpRendering {
     }
 
     @concurrent private static func makeRender(_ request: CloseUpRequest, plan: BrowserCloseUpRenderPlan,
-                                        loadSource: @Sendable (BrowserCloseUpRenderPlan) async throws -> BrowserCloseUpDecodedImage) async throws -> CloseUpRender {
+                                               loadSource: @Sendable (BrowserCloseUpRenderPlan) async throws -> BrowserCloseUpDecodedImage) async throws -> CloseUpRender {
         let url = request.frame.id
         let access = await CatalogAccess.shared.lease(for: url)
         defer { withExtendedLifetime(access) {} }
@@ -57,12 +59,11 @@ actor BrowserCloseUpRenderer: CloseUpRendering {
         let source = try await loadSource(plan)
         try Task.checkCancellation()
         let result = try CloseUpRasterizer.render(source.image, request: request,
-            sourceLabel: source.label, sourceToRenderTransform: source.transform)
+                                                  sourceLabel: source.label, sourceToRenderTransform: source.transform)
         try Task.checkCancellation()
         guard fingerprint == ImageSourceFingerprint.key(for: url) else {
             throw CloseUpRenderError.sourceChanged
         }
         return result
     }
-
 }

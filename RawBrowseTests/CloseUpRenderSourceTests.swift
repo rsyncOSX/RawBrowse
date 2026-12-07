@@ -1,18 +1,18 @@
 import CoreGraphics
 import Foundation
-import Testing
 import PhotoEvidenceContracts
 import PhotoEvidenceEngine
 @testable import RawBrowse
+import Testing
 
 @Suite("Close-ups decoded source integration") @MainActor
 struct CloseUpRenderSourceTests {
-    @Test func cancelledCapabilityProbeDoesNotDisableRAW9ForLaterEdits() async throws {
+    @Test func `cancelled capability probe does not disable RAW 9 for later edits`() async throws {
         let probe = CancelledCapabilityProbe()
         let planner = BrowserCloseUpSourcePlanner(supportsRAW9: { _ in await probe.check() })
         let file = BrowserCloseUpFile(url: URL(filePath: "/fixture/cancelled.ARW"), refreshRevision: UUID())
         let inputs = BrowserCloseUpRenderingInputs(files: [file], reference: nil,
-            developRAW: true, bitDepth: .sixteenBit, liveAdjustments: [file.url: RAW9Adjustments()])
+                                                   developRAW: true, bitDepth: .sixteenBit, liveAdjustments: [file.url: RAW9Adjustments()])
         let cancelled = Task { try await planner.prepare(inputs) }
         do {
             _ = try await cancelled.value
@@ -22,14 +22,14 @@ struct CloseUpRenderSourceTests {
         }
         var edited = RAW9Adjustments(); edited.exposure = 2
         let updated = BrowserCloseUpRenderingInputs(files: [file], reference: nil,
-            developRAW: true, bitDepth: .sixteenBit, liveAdjustments: [file.url: edited])
+                                                    developRAW: true, bitDepth: .sixteenBit, liveAdjustments: [file.url: edited])
         let plan = try #require(try await planner.prepare(updated).first)
         #expect(plan.backend == .raw9)
         #expect(plan.adjustments == edited)
         #expect(await probe.calls == 2)
     }
 
-    @Test func selectedSourceAppliesToCandidatesAndDeselectedReference() async throws {
+    @Test func `selected source applies to candidates and deselected reference`() async throws {
         let planner = BrowserCloseUpSourcePlanner(supportsRAW9: { $0.lastPathComponent == "a.ARW" })
         let a = BrowserCloseUpFile(url: URL(filePath: "/fixture/a.ARW"), refreshRevision: UUID())
         let b = BrowserCloseUpFile(url: URL(filePath: "/fixture/b.NEF"), refreshRevision: UUID())
@@ -37,17 +37,17 @@ struct CloseUpRenderSourceTests {
         let reference = CloseUpFrame(id: a.url, name: "a.ARW", revision: "old")
         var edited = RAW9Adjustments(); edited.exposure = 2
         let plans = try await planner.prepare(BrowserCloseUpRenderingInputs(files: [b, original], reference: reference,
-            developRAW: true, bitDepth: .sixteenBit, liveAdjustments: [a.url: edited]))
+                                                                            developRAW: true, bitDepth: .sixteenBit, liveAdjustments: [a.url: edited]))
         #expect(plans.map(\.backend) == [.raw, .original, .raw9])
         #expect(plans[2].adjustments == edited)
         #expect(plans[0].adjustments == nil)
         let jpg = try await planner.prepare(BrowserCloseUpRenderingInputs(files: [b, original], reference: reference,
-            developRAW: false, bitDepth: .sixteenBit, liveAdjustments: [a.url: edited]))
+                                                                          developRAW: false, bitDepth: .sixteenBit, liveAdjustments: [a.url: edited]))
         #expect(jpg.map(\.backend) == [.embedded, .original, .embedded])
         #expect(jpg[2].frame.revision == plans[2].frame.revision)
     }
 
-    @Test func raw9RevisionIncludesSettingsDepthAndSidecarVersion() throws {
+    @Test func `raw 9 revision includes settings depth and sidecar version`() throws {
         let frame = CloseUpFrame(id: URL(filePath: "/fixture/a.ARW"), name: "a", revision: "same-file")
         let base = try BrowserCloseUpRenderPlan(frame: frame, backend: .raw9, bitDepth: .eightBit, adjustments: RAW9Adjustments())
         var edited = RAW9Adjustments(); edited.exposure = 1
@@ -61,7 +61,7 @@ struct CloseUpRenderSourceTests {
         #expect(diskA.source != diskB.source)
     }
 
-    @Test func snapshotReadsDoNotPrepareOtherFilesOrPersistDecisions() async throws {
+    @Test func `snapshot reads do not prepare other files or persist decisions`() async throws {
         let a = URL(filePath: "/fixture/a.ARW"), b = URL(filePath: "/fixture/b.ARW")
         let session = RAW9EditingSession(load: { _ in RAW9Adjustments() }, save: { _, _ in })
         _ = session.prepare(for: a)
@@ -74,7 +74,7 @@ struct CloseUpRenderSourceTests {
         await session.finishSaving()
     }
 
-    @Test func cropAndStraighteningMapCanonicalCoordinates() throws {
+    @Test func `crop and straightening map canonical coordinates`() throws {
         var adjustments = RAW9Adjustments()
         adjustments.crop = RAW9Crop(x: 0.25, y: 0.1, width: 0.5, height: 0.8)
         adjustments.straightenAngle = 5
@@ -90,7 +90,7 @@ struct CloseUpRenderSourceTests {
         #expect(abs(restored.y - point.y) < 0.000001)
     }
 
-    @Test func rendererUsesExactFrozenPlanAndEchoesSource() async throws {
+    @Test func `renderer uses exact frozen plan and echoes source`() async throws {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -103,7 +103,7 @@ struct CloseUpRenderSourceTests {
         let renderer = BrowserCloseUpRenderer(loadSource: { plan in try await probe.load(plan) })
         await renderer.configure([plan])
         let result = try await renderer.render(CloseUpRequest(frame: frame, region: CloseUpRegion(),
-            mode: .sourcePixels, displayScale: 2, renderSource: plan.source))
+                                                              mode: .sourcePixels, displayScale: 2, renderSource: plan.source))
         #expect(result.renderSource == plan.source)
         #expect(result.sourceLabel == "RAW 9 fixture")
         #expect(await probe.lastPlan == plan)
@@ -128,7 +128,7 @@ private actor DecodingPlanProbe {
     func load(_ plan: BrowserCloseUpRenderPlan) throws -> BrowserCloseUpDecodedImage {
         lastPlan = plan
         let context = try #require(CGContext(data: nil, width: 40, height: 40, bitsPerComponent: 8,
-            bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        return BrowserCloseUpDecodedImage(image: try #require(context.makeImage()), label: "RAW 9 fixture")
+                                             bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        return try BrowserCloseUpDecodedImage(image: #require(context.makeImage()), label: "RAW 9 fixture")
     }
 }

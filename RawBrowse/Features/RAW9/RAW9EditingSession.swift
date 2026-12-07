@@ -90,7 +90,9 @@ final class RAW9EditingSession {
     /// Read-only per-file snapshot for other render consumers. It never prepares
     /// another file or replaces this session's current editing state.
     func adjustmentsSnapshot(for url: URL) -> RAW9Adjustments? {
-        if isEditing(url), hasRestored(url) { return raw9Adjustments }
+        if isEditing(url), hasRestored(url) {
+            return raw9Adjustments
+        }
         return pendingSaves[url]?.adjustments
     }
 
@@ -113,7 +115,8 @@ final class RAW9EditingSession {
     func renderWithDecodeStatus(url: URL, adjustments: RAW9Adjustments, bitDepth: RAWPreviewBitDepth,
                                 maximumDimension: CGFloat? = nil) async throws -> (image: CGImage, isReduced: Bool) {
         try await raw9Renderer.renderWithDecodeStatus(
-            url: url, adjustments: adjustments, bitDepth: bitDepth, maximumDimension: maximumDimension)
+            url: url, adjustments: adjustments, bitDepth: bitDepth, maximumDimension: maximumDimension,
+        )
     }
 
     private func setAdjustments(_ adjustments: RAW9Adjustments, persist: Bool) {

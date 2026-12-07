@@ -19,8 +19,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 switch alert.runModal() {
                 case .alertFirstButtonReturn:
                     break
+
                 case .alertSecondButtonReturn:
                     exports.cancelAll()
+
                 default:
                     terminationTask = nil
                     sender.reply(toApplicationShouldTerminate: false)

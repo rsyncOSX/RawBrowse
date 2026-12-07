@@ -71,7 +71,7 @@ struct CLIPIndexesSettingsTab: View {
                     }
                     .disabled(badgeColorHex == SidebarBadgeColor.defaultHex)
                 }
-                Text("Used for the CLIP badge of an up-to-date index and the checkmark on folders it covers.")
+                Text("Used for the CLIP badge of an up-to-date index.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -117,7 +117,9 @@ struct CLIPIndexesSettingsTab: View {
     }
 
     private func listedStatus(for entry: CLIPIndexListEntry) -> CLIPIndexStatus {
-        if !clip.clipModelStatus.isAvailable { return .modelRequired }
+        if !clip.clipModelStatus.isAvailable {
+            return .modelRequired
+        }
         guard entry.hasIndex else { return .notFound(entry.url) }
         return clip.indexStatus(for: entry.url) ?? .checking(entry.url)
     }
@@ -197,8 +199,10 @@ private struct CLIPIndexListSection: View {
     private func statusText(_ status: CLIPIndexStatus) -> some View {
         let (title, color): (LocalizedStringKey, Color) = switch status {
         case .valid: ("Up to date", .green)
+
         case let .needsUpdate(_, _, missing, changed, _, _):
             (missing + changed > 0 ? "\(missing + changed) new" : "Update", .orange)
+
         case .invalid: ("Invalid", .red)
         case .notFound: ("No index yet", .secondary)
         case .modelRequired: ("Model required", .orange)

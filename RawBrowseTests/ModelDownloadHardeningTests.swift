@@ -4,7 +4,7 @@ import Synchronization
 import Testing
 
 /// Serves a fixed manifest and counts requests, without touching the network.
-private nonisolated final class ManifestStubProtocol: URLProtocol {
+private final nonisolated class ManifestStubProtocol: URLProtocol {
     struct Reply: Sendable {
         var body = Data()
         var status = 200
@@ -14,8 +14,13 @@ private nonisolated final class ManifestStubProtocol: URLProtocol {
     static let reply = Mutex(Reply())
     static let requestCount = Mutex(0)
 
-    override class func canInit(with _: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override class func canInit(with _: URLRequest) -> Bool {
+        true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
 
     override func startLoading() {
         Self.requestCount.withLock { $0 += 1 }
@@ -37,7 +42,7 @@ struct ModelDownloadHardeningTests {
     @Test(arguments: [
         "https://github.com/rsyncOSX/AI-models/releases/download/v1/weights",
         "https://objects.githubusercontent.com/github-production-release-asset/1",
-        "https://release-assets.githubusercontent.com/asset/1",
+        "https://release-assets.githubusercontent.com/asset/1"
     ])
     func `redirects to GitHub hosts are followed`(_ url: String) throws {
         #expect(try GitHubAIModelManifest.File.isAllowedRedirect(#require(URL(string: url))))
@@ -48,7 +53,7 @@ struct ModelDownloadHardeningTests {
         "https://example.com/weights",
         "https://githubusercontent.com.example.com/weights",
         "https://user:secret@objects.githubusercontent.com/asset",
-        "https://objects.githubusercontent.com:8443/asset",
+        "https://objects.githubusercontent.com:8443/asset"
     ])
     func `redirects elsewhere are refused`(_ url: String) throws {
         #expect(try !GitHubAIModelManifest.File.isAllowedRedirect(#require(URL(string: url))))
@@ -118,7 +123,9 @@ struct CacheAndBookmarkRecoveryTests {
         try Data([4, 5, 6]).write(to: bad)
 
         let policy = try DiskCachePolicy(directory: directory, maximumBytes: 1024) { url in
-            if url.lastPathComponent == "bad.jpg" { throw CocoaError(.fileReadNoPermission) }
+            if url.lastPathComponent == "bad.jpg" {
+                throw CocoaError(.fileReadNoPermission)
+            }
             return try url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey])
         }
 

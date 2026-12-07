@@ -33,7 +33,9 @@ nonisolated enum SidebarIndexState {
         indexingDirectory: URL?,
     ) -> SidebarIndexBadge {
         let folder = folder.standardizedFileURL
-        if indexingDirectory?.standardizedFileURL == folder { return .indexing }
+        if indexingDirectory?.standardizedFileURL == folder {
+            return .indexing
+        }
         if let owner = owner?.standardizedFileURL {
             return owner == folder ? .ownIndex(health(ownerStatus)) : .inherited(owner: owner)
         }

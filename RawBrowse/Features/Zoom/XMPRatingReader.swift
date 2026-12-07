@@ -15,7 +15,9 @@ nonisolated struct XMPRatingInfo: Hashable, Sendable {
     let value: Int
     let source: Source
 
-    var isReject: Bool { value == -1 }
+    var isReject: Bool {
+        value == -1
+    }
 
     var displayText: String {
         switch value {
@@ -60,12 +62,11 @@ nonisolated enum XMPRatingReader {
     /// The rating for `url`, or nil when no editor has written one. Reading
     /// happens off the main actor; the caller holds the folder's access lease.
     @concurrent static func rating(for url: URL) async -> XMPRatingInfo? {
-        if usesSidecar(url) {
-            if let sidecar = sidecarURL(for: url),
-               let data = try? Data(contentsOf: sidecar),
-               let value = rating(inXMP: data) {
-                return XMPRatingInfo(value: value, source: .sidecar(fileName: sidecar.lastPathComponent))
-            }
+        if usesSidecar(url),
+           let sidecar = sidecarURL(for: url),
+           let data = try? Data(contentsOf: sidecar),
+           let value = rating(inXMP: data) {
+            return XMPRatingInfo(value: value, source: .sidecar(fileName: sidecar.lastPathComponent))
             // Some cameras write an in-camera rating into the RAW itself.
         }
         guard !Task.isCancelled, let value = embeddedRating(in: url) else { return nil }
@@ -79,7 +80,7 @@ nonisolated enum XMPRatingReader {
     /// Candidate sidecar names in both naming conventions and both common
     /// cases (for case-sensitive volumes). When several exist, the most
     /// recently modified one is the editor's current decision.
-    static func sidecarURL(for url: URL, fileManager: FileManager = .default) -> URL? {
+    static func sidecarURL(for url: URL, fileManager _: FileManager = .default) -> URL? {
         let folder = url.deletingLastPathComponent()
         let name = url.lastPathComponent
         let base = url.deletingPathExtension().lastPathComponent

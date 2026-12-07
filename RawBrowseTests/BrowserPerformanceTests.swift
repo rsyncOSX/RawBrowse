@@ -5,10 +5,10 @@ import Testing
 @Suite("Opt-in performance diagnostics")
 struct BrowserPerformanceTests {
     @Test
-    func workspaceSettingsSerializeAsJSONScalars() throws {
+    func `workspace settings serialize as JSON scalars`() throws {
         let fields = BrowserPerformance.workspaceSettingsFields(BrowserSettings())
         let data = try #require(BrowserPerformance.serializedRecord([
-            "event": "workspace.configuration", "time": 1.0, "fields": fields,
+            "event": "workspace.configuration", "time": 1.0, "fields": fields
         ]))
         let decoded = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let decodedFields = try #require(decoded["fields"] as? [String: Any])
@@ -17,7 +17,7 @@ struct BrowserPerformanceTests {
     }
 
     @Test
-    func unsupportedValuesAreRejectedBeforeFoundationEncoding() {
+    func `unsupported values are rejected before foundation encoding`() {
         let invalid: [String: Any] = ["model": CLIPManagedModel.defaultSelection.downloadID]
         #expect(BrowserPerformance.serializedRecord(invalid) == nil)
     }

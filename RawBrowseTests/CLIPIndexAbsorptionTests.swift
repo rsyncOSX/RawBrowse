@@ -101,7 +101,9 @@ struct CLIPIndexAbsorptionTests {
         clip.removeIndexFolder = { removed.urls.append($0) }
 
         let writer = try #require(clip.beginIndexing(directory: parent, absorbing: [birds]) {
-            if cancelled { throw CancellationError() }
+            if cancelled {
+                throw CancellationError()
+            }
             throw CLIPFeatureError.cannotReadDirectory(parent.path)
         })
         await writer.value

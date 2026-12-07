@@ -112,7 +112,9 @@ struct AIModelDownloadTests {
         let terminal = model.clipModelDownloadStates[.clipDataComp]
         oldProgress(0.95)
         #expect(model.clipModelDownloadStates[.clipDataComp] == terminal)
-        if outcome == "shutdown" { await model.resumeAfterCancelledTermination() }
+        if outcome == "shutdown" {
+            await model.resumeAfterCancelledTermination()
+        }
         // Simulate removing the installed fixture before retrying a successful attempt.
         await service.resetInstallation()
         await model.refreshCLIPModels()
@@ -227,10 +229,14 @@ private actor LateInstallService: CLIPModelDownloadServicing {
         return .installed(location: URL(filePath: "/tmp/test-installed-model"))
     }
 
-    func pauseNextInstalledSnapshot() { shouldPauseSnapshot = true }
+    func pauseNextInstalledSnapshot() {
+        shouldPauseSnapshot = true
+    }
 
     func waitForPausedSnapshot() async {
-        if pausedSnapshot == nil { await withCheckedContinuation { snapshotWaiter = $0 } }
+        if pausedSnapshot == nil {
+            await withCheckedContinuation { snapshotWaiter = $0 }
+        }
     }
 
     func releaseSnapshot() {
@@ -251,7 +257,9 @@ private actor LateInstallService: CLIPModelDownloadServicing {
     }
 
     func waitForStart() async {
-        if release == nil { await withCheckedContinuation { started = $0 } }
+        if release == nil {
+            await withCheckedContinuation { started = $0 }
+        }
     }
 
     func finishInstallation() {
@@ -273,7 +281,11 @@ private actor HeldProgressService: CLIPModelDownloadServicing {
     func state(for _: CLIPModelDownloadDescriptor) -> CLIPModelDownloadState {
         installed ? .installed(location: URL(filePath: "/tmp/held-progress-model")) : .ready
     }
-    func resetInstallation() { installed = false }
+
+    func resetInstallation() {
+        installed = false
+    }
+
     func remove(_: CLIPModelDownloadDescriptor) {}
 
     func nextProgress() async throws -> @MainActor @Sendable (Double) -> Void {
@@ -297,7 +309,9 @@ private actor HeldProgressService: CLIPModelDownloadServicing {
             self.cancellationEvents.continuation.yield(())
         }
         try Task.checkCancellation()
-        if failing { throw URLError(.cannotLoadFromNetwork) }
+        if failing {
+            throw URLError(.cannotLoadFromNetwork)
+        }
         installed = true
         return URL(filePath: "/tmp/held-progress-model")
     }

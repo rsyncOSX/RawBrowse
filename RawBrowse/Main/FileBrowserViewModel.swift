@@ -1,6 +1,6 @@
 import Foundation
-import OSLog
 import Observation
+import OSLog
 
 struct FolderAccessFailure {
     enum Operation { case select, refresh, addRoot }
@@ -33,6 +33,7 @@ final class FileBrowserViewModel {
     @ObservationIgnored var requestFolderAccess: @MainActor (URL, String) async -> URL? = {
         await FolderAccessPanel.request($0, name: $1)
     }
+
     @ObservationIgnored private var accessRequestTask: Task<Void, Never>?
 
     init(
@@ -292,8 +293,10 @@ final class FileBrowserViewModel {
         switch failure.operation {
         case .addRoot:
             addRootFolder(failure.folder.url)
+
         case .refresh where contents.selectedFolder?.id == failure.folder.id:
             refreshSelectedFolder()
+
         case .select, .refresh:
             selectFolder(failure.folder)
         }

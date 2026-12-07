@@ -54,6 +54,7 @@ final class CLIPFeatureModel {
     @ObservationIgnored var findNestedIndexes: @Sendable (URL) throws -> [URL] = {
         try CLIPIndexScope.nestedIndexDirectories(under: $0)
     }
+
     /// Removes an absorbed `.clipbench` folder. Replaceable in tests.
     @ObservationIgnored var removeIndexFolder: (URL) throws -> Void = CLIPFeatureModel.moveIndexFolderToTrash
     /// Indexing waiting for confirmation because nested indexes would be absorbed.
@@ -95,6 +96,7 @@ final class CLIPFeatureModel {
     @ObservationIgnored private var catalogCLIPIndexes: [URL: (engine: CLIPSearchEngine, status: CLIPIndexStatus)] = [:] {
         didSet { indexStatuses = catalogCLIPIndexes.mapValues(\.status) }
     }
+
     @ObservationIgnored private var catalogIndexValidationTasks: [URL: Task<Void, Never>] = [:]
     @ObservationIgnored private let searchRunner = LatestTaskRunner()
     private(set) var semanticFiles: [BrowserFileItem] = []
@@ -261,12 +263,14 @@ final class CLIPFeatureModel {
             switch result {
             case let .success(nested) where nested.isEmpty:
                 startIndexing(directory: directory)
+
             case let .success(nested):
                 pendingIndexAbsorption = CLIPPendingIndexAbsorption(
                     directory: directory,
                     nestedDirectories: nested,
                     origin: origin,
                 )
+
             case let .failure(error):
                 clipFeatureError = String(describing: error)
             }
@@ -352,7 +356,9 @@ final class CLIPFeatureModel {
                 }
             }
             do {
-                for reader in readers { await reader.value }
+                for reader in readers {
+                    await reader.value
+                }
                 await searchRunner.cancelAndWait()
                 try Task.checkCancellation()
                 let summary = try await operation()

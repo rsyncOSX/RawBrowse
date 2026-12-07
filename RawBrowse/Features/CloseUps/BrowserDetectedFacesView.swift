@@ -56,14 +56,17 @@ private actor BrowserDetectedFaceLoader {
         let status: BrowserFaceStatus = switch result?.faces.count {
         case nil:
             .unavailable
+
         case 0:
             .noFace
+
         case 1:
             if let detail = result?.faces.first?.localDetail, detail.isFinite, detail > 0 {
                 .ready
             } else {
                 .detailUnavailable
             }
+
         default:
             .multipleFaces
         }

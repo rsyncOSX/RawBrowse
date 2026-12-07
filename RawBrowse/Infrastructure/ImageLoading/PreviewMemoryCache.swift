@@ -6,7 +6,9 @@ nonisolated struct PreviewMemoryCache {
     private struct Entry {
         let key: String
         let image: CGImage
-        var cost: Int { image.bytesPerRow * image.height }
+        var cost: Int {
+            image.bytesPerRow * image.height
+        }
     }
 
     private var entries: [Entry] = []

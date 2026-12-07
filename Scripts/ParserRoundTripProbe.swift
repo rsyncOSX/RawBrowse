@@ -3,7 +3,7 @@ import AppKit
 import CryptoKit
 import Foundation
 #if !PARSER_METRICS
-import RawParserKit
+    import RawParserKit
 #endif
 
 nonisolated struct ProbeImage: Codable, Sendable {
@@ -28,8 +28,8 @@ struct ParserRoundTripProbe {
         let checksum: String = autoreleasepool {
             guard let cgImage,
                   let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                    bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
                   let bytes = context.data else { return "failed" }
             context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
             return SHA256.hash(data: Data(bytes: bytes, count: height * width * 4))
@@ -45,13 +45,14 @@ struct ParserRoundTripProbe {
         _ = NSApplication.shared
         NSApplication.shared.setActivationPolicy(.prohibited)
         let context = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
-            bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                                bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         _ = NSImage(cgImage: context.makeImage()!, size: NSSize(width: 1, height: 1))
         let environment = ProcessInfo.processInfo.environment
         if let gate = environment["RAWBROWSE_PROBE_GATE"] {
             try String(ProcessInfo.processInfo.processIdentifier).write(
-                toFile: gate + ".pid", atomically: true, encoding: .utf8)
+                toFile: gate + ".pid", atomically: true, encoding: .utf8,
+            )
             let deadline = ProcessInfo.processInfo.systemUptime + 180
             while !FileManager.default.fileExists(atPath: gate) {
                 guard ProcessInfo.processInfo.systemUptime < deadline else { fatalError("Profiling gate timed out") }
@@ -60,17 +61,20 @@ struct ParserRoundTripProbe {
         }
         let repetitions = Int(environment["RAWBROWSE_PROBE_REPEATS"] ?? "1") ?? 1
         guard (1 ... 1000).contains(repetitions) else { fatalError("Invalid repetitions") }
-        for _ in 0 ..< repetitions { try await measure() }
+        for _ in 0 ..< repetitions {
+            try await measure()
+        }
     }
 
     static func measure() async throws {
         let args = CommandLine.arguments
         guard args.count == 6, let count = Int(args[2]), let concurrency = Int(args[3]),
-              let pixels = Int(args[4]), count > 0, concurrency > 0, pixels > 0 else {
+              let pixels = Int(args[4]), count > 0, concurrency > 0, pixels > 0
+        else {
             fatalError("Usage: ParserRoundTripProbe FOLDER COUNT CONCURRENCY PIXELS OUTPUT")
         }
         let urls = try FileManager.default.contentsOfDirectory(at: URL(fileURLWithPath: args[1]),
-                includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+                                                               includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
             .filter { $0.pathExtension.lowercased() == "arw" }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
             .prefix(count)
@@ -94,11 +98,11 @@ struct ParserRoundTripProbe {
             return results.sorted { $0.name < $1.name }
         }
         let end = ProcessInfo.processInfo.systemUptime
-        var output: [String: Any] = ["folder": args[1], "count": count,
-            "caller_concurrency": concurrency, "pixels": pixels, "batch_ms": (end - start) * 1000,
-            "images": try JSONSerialization.jsonObject(with: JSONEncoder().encode(images))]
+        var output: [String: Any] = try ["folder": args[1], "count": count,
+                                         "caller_concurrency": concurrency, "pixels": pixels, "batch_ms": (end - start) * 1000,
+                                         "images": JSONSerialization.jsonObject(with: JSONEncoder().encode(images))]
         #if PARSER_METRICS
-        output["intervals"] = ParserExperimentMetrics.snapshot()
+            output["intervals"] = ParserExperimentMetrics.snapshot()
         #endif
         let data = try JSONSerialization.data(withJSONObject: output, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: URL(fileURLWithPath: args[5]))

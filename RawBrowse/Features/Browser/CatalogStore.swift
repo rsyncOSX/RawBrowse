@@ -34,12 +34,14 @@ final class CatalogStore {
             }
         }
     }
+
     /// Roots remembered only to unlock a sidebar location; not Favorites.
     private(set) var grantURLs: Set<URL> = []
     /// Home and mounted disks, shown under Locations.
     private(set) var locations: [SidebarLocation] = [] {
         didSet { hierarchyDidChange() }
     }
+
     @ObservationIgnored private let listLocations: @MainActor () -> [SidebarLocation]
     @ObservationIgnored private var removedCatalogURLs: Set<URL> = []
 

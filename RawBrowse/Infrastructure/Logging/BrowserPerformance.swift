@@ -7,13 +7,17 @@ nonisolated enum BrowserPerformance {
     private static let output: Mutex<FileHandle?> = {
         guard let path = ProcessInfo.processInfo.environment["RAWBROWSE_PERFORMANCE_LOG"] else { return Mutex(nil) }
         // An inherited stderr descriptor permits capture without widening sandbox access.
-        if path == "-" { return Mutex(.standardError) }
+        if path == "-" {
+            return Mutex(.standardError)
+        }
         guard path.hasPrefix("/") else { return Mutex(nil) }
         FileManager.default.createFile(atPath: path, contents: nil)
         return Mutex(try? FileHandle(forWritingTo: URL(fileURLWithPath: path)))
     }()
 
-    static var isEnabled: Bool { output.withLock { $0 != nil } }
+    static var isEnabled: Bool {
+        output.withLock { $0 != nil }
+    }
 
     private static func write(_ record: [String: Any]) {
         guard isEnabled,
@@ -69,8 +73,8 @@ nonisolated enum BrowserPerformance {
         func end(_ result: String = "finished") {
             let finish = ProcessInfo.processInfo.systemUptime
             let record: [String: Any] = ["id": id, "stage": stage, "path": path, "details": details,
-                "start": start, "end": finish, "duration_ms": (finish - start) * 1000,
-                "result": result]
+                                         "start": start, "end": finish, "duration_ms": (finish - start) * 1000,
+                                         "result": result]
             // A synchronous lock protects the handle; no suspension or actor hop occurs inside it.
             write(record)
         }

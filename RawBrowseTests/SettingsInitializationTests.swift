@@ -6,7 +6,7 @@ import Testing
 @Suite("Settings initialization")
 struct SettingsInitializationTests {
     @Test
-    func unreadAndLoadingSettingsCannotOverwriteExistingValues() async {
+    func `unread and loading settings cannot overwrite existing values`() async {
         let gate = SettingsLoadGate()
         var reads = 0
         var saved: [Int] = []
@@ -42,11 +42,13 @@ struct SettingsInitializationTests {
     }
 
     @Test
-    func failedReadStaysReadOnlyUntilRetrySucceeds() async {
+    func `failed read stays read only until retry succeeds`() async {
         var fail = true
         var writes = 0
         let model = SettingsModel(load: {
-            if fail { throw CocoaError(.fileReadNoPermission) }
+            if fail {
+                throw CocoaError(.fileReadNoPermission)
+            }
             return BrowserSettings()
         }, save: { _ in writes += 1 })
         await model.loadSettings()
@@ -63,7 +65,7 @@ struct SettingsInitializationTests {
     }
 
     @Test
-    func explicitReadyStoreNeverReadsProductionSettings() async {
+    func `explicit ready store never reads production settings`() async {
         var reads = 0
         var writes = 0
         let model = SettingsModel(initialValues: BrowserSettings(), load: {
@@ -77,7 +79,7 @@ struct SettingsInitializationTests {
     }
 
     @Test
-    func missingFileInitializesAndMalformedFileIsPreserved() async throws {
+    func `missing file initializes and malformed file is preserved`() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -106,9 +108,15 @@ private final class SettingsLoadGate {
     func wait() async {
         await withCheckedContinuation { pending = $0; started?.resume(); started = nil }
     }
+
     func waitUntilStarted() async {
-        if pending != nil { return }
+        if pending != nil {
+            return
+        }
         await withCheckedContinuation { started = $0 }
     }
-    func release() { pending?.resume(); pending = nil }
+
+    func release() {
+        pending?.resume(); pending = nil
+    }
 }

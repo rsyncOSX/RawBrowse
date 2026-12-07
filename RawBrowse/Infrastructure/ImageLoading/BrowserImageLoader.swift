@@ -83,7 +83,8 @@ actor BrowserImageLoader {
                 defer { interval?.end() }
                 return try FileManager.default.contentsOfDirectory(
                     at: folderURL, includingPropertiesForKeys: Array(keys),
-                    options: [.skipsHiddenFiles, .skipsPackageDescendants])
+                    options: [.skipsHiddenFiles, .skipsPackageDescendants],
+                )
             }()
 
             let filtering = BrowserPerformance.begin("discovery.files.filterAndMetadata", folderURL)
@@ -116,7 +117,7 @@ actor BrowserImageLoader {
         guard !isClearingCaches else { return nil }
         if let existing = thumbnailTasks[taskKey] {
             BrowserPerformance.event("thumbnail.sharedWait", fields: ["path": url.path,
-                "target_pixels": boundedTargetSize, "active_thumbnail_tasks": thumbnailTasks.count])
+                                                                      "target_pixels": boundedTargetSize, "active_thumbnail_tasks": thumbnailTasks.count])
             return await existing.value
         }
 
@@ -147,9 +148,7 @@ actor BrowserImageLoader {
                 maxPixelSize: boundedTargetSize,
             )
             parserTiming?.end(parsedImage == nil ? "failed" : "image")
-            guard let image = parsedImage, !Task.isCancelled else { return nil }
-
-            guard generation == cacheGeneration else { return nil }
+            guard let image = parsedImage, !Task.isCancelled, generation == cacheGeneration else { return nil }
             await MemoryImageCache.shared.storeThumbnail(image, for: url, maxPixelSize: boundedTargetSize)
             let saveTiming = BrowserPerformance.begin("thumbnail.encodeAndSave", url)
             defer { saveTiming?.end() }
@@ -167,16 +166,16 @@ actor BrowserImageLoader {
         thumbnailTasks[taskKey] = task
         thumbnailTaskIDs[taskKey] = taskID
         BrowserPerformance.event("thumbnail.taskStarted", fields: ["path": url.path,
-            "task_id": taskID.uuidString, "target_pixels": boundedTargetSize,
-            "active_thumbnail_tasks": thumbnailTasks.count, "active_preview_tasks": extractedJPGTasks.count])
+                                                                   "task_id": taskID.uuidString, "target_pixels": boundedTargetSize,
+                                                                   "active_thumbnail_tasks": thumbnailTasks.count, "active_preview_tasks": extractedJPGTasks.count])
         let image = await task.value
         if thumbnailTaskIDs[taskKey] == taskID {
             thumbnailTasks[taskKey] = nil
             thumbnailTaskIDs[taskKey] = nil
         }
         BrowserPerformance.event("thumbnail.taskFinished", fields: ["path": url.path,
-            "task_id": taskID.uuidString, "active_thumbnail_tasks": thumbnailTasks.count,
-            "cancelled_waiter": Task.isCancelled])
+                                                                    "task_id": taskID.uuidString, "active_thumbnail_tasks": thumbnailTasks.count,
+                                                                    "cancelled_waiter": Task.isCancelled])
         return image
     }
 
@@ -264,14 +263,14 @@ actor BrowserImageLoader {
         extractedJPGTasks[url] = task
         extractedJPGTaskIDs[url] = taskID
         BrowserPerformance.event("preview.taskStarted", fields: ["path": url.path,
-            "task_id": taskID.uuidString, "active_preview_tasks": extractedJPGTasks.count])
+                                                                 "task_id": taskID.uuidString, "active_preview_tasks": extractedJPGTasks.count])
         let image = await task.value
         if extractedJPGTaskIDs[url] == taskID {
             extractedJPGTasks[url] = nil
             extractedJPGTaskIDs[url] = nil
         }
         BrowserPerformance.event("preview.taskFinished", fields: ["path": url.path,
-            "task_id": taskID.uuidString, "active_preview_tasks": extractedJPGTasks.count])
+                                                                  "task_id": taskID.uuidString, "active_preview_tasks": extractedJPGTasks.count])
         return image
     }
 

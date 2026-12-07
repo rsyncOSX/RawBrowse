@@ -1,5 +1,5 @@
-import SwiftUI
 import PhotoEvidenceUI
+import SwiftUI
 
 struct FileBrowserView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -23,7 +23,7 @@ struct FileBrowserView: View {
     private let exports = RAW9ExportQueue.shared
 
     var body: some View {
-        return HStack(spacing: 0) {
+        HStack(spacing: 0) {
             browserWorkspace
             if isCloseUpsPresented {
                 Divider()
@@ -32,7 +32,9 @@ struct FileBrowserView: View {
             }
         }
         .onChange(of: zoomPresentation.isZoomFocusPointVisible, initial: true) { _, enabled in
-            if closeUps.usesAFPoint != enabled { closeUps.usesAFPoint = enabled }
+            if closeUps.usesAFPoint != enabled {
+                closeUps.usesAFPoint = enabled
+            }
         }
         .onChange(of: closeUps.usesAFPoint) { _, enabled in
             if zoomPresentation.isZoomFocusPointVisible != enabled {
@@ -42,7 +44,7 @@ struct FileBrowserView: View {
     }
 
     private var browserWorkspace: some View {
-        return ZStack {
+        ZStack {
             NavigationSplitView {
                 BrowserSidebarView()
             } detail: {

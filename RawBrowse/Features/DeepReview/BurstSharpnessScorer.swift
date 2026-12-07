@@ -24,7 +24,7 @@ nonisolated enum BurstSharpnessScorer {
         aperture: Double?,
         normalizedAFPoint: CGPoint?,
     ) async -> BurstSharpnessMeasurement? {
-        let input: PhotoAnalysisInput = if let iso, iso > 0 {
+        let input = if let iso, iso > 0 {
             PhotoAnalysisInput(image: image, iso: iso, aperture: aperture, normalizedAFPoint: normalizedAFPoint)
         } else {
             PhotoAnalysisInput(image: image, aperture: aperture, normalizedAFPoint: normalizedAFPoint)

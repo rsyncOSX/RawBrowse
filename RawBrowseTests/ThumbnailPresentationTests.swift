@@ -6,7 +6,7 @@ import Testing
 @Suite("Thumbnail publication")
 struct ThumbnailPresentationTests {
     @Test
-    func supersededSizeCannotOverwriteNewResult() async {
+    func `superseded size cannot overwrite new result`() async {
         let model = ThumbnailPresentationModel()
         let old = NSImage(size: NSSize(width: 10, height: 10))
         let latest = NSImage(size: NSSize(width: 20, height: 20))
@@ -25,7 +25,7 @@ struct ThumbnailPresentationTests {
     }
 
     @Test
-    func cancellationAndDisappearanceRejectNoncooperativeResults() async {
+    func `cancellation and disappearance reject noncooperative results`() async {
         let model = ThumbnailPresentationModel()
         let gate = ThumbnailGate()
         let task = Task { await model.load(request: ThumbnailRequest(url: URL(filePath: "/tmp/cancel.jpg"), targetSize: 100)) {
@@ -42,7 +42,7 @@ struct ThumbnailPresentationTests {
     }
 
     @Test
-    func sourceReplacementChangesIdentityAndRejectsOldPixels() async throws {
+    func `source replacement changes identity and rejects old pixels`() async throws {
         let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -64,7 +64,7 @@ struct ThumbnailPresentationTests {
     }
 
     @Test
-    func changingSourceClearsPreviousImageWhileLoading() async {
+    func `changing source clears previous image while loading`() async {
         let model = ThumbnailPresentationModel()
         await model.load(request: ThumbnailRequest(url: URL(filePath: "/tmp/first.jpg"), targetSize: 100)) {
             NSImage(size: NSSize(width: 10, height: 10))
@@ -90,9 +90,15 @@ private final class ThumbnailGate {
     func wait() async {
         await withCheckedContinuation { pending = $0; started?.resume(); started = nil }
     }
+
     func waitUntilStarted() async {
-        if pending != nil { return }
+        if pending != nil {
+            return
+        }
         await withCheckedContinuation { started = $0 }
     }
-    func release() { pending?.resume(); pending = nil }
+
+    func release() {
+        pending?.resume(); pending = nil
+    }
 }

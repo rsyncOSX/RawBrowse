@@ -135,18 +135,26 @@ struct BrowserAIWorkspaceView: View {
             let index = clip.indexDirectoryURL?.lastPathComponent ?? ""
             return "Searches the CLIP index in \(index) and returns up to \(clip.semanticSearchLimit) images."
         }
-        if clip.isSearching { return "Searching…" }
-        if clip.isIndexing { return "Wait for indexing to finish before searching." }
+        if clip.isSearching {
+            return "Searching…"
+        }
+        if clip.isIndexing {
+            return "Wait for indexing to finish before searching."
+        }
 
         switch clip.clipModelStatus {
         case .notConfigured:
             return "Choose and verify a CLIP model in Settings → AI."
+
         case .missing:
             return "The selected CLIP model is missing. Choose a model in Settings → AI."
+
         case .invalid:
             return "The selected CLIP model could not be verified. Check Settings → AI."
+
         case .checking:
             return "Checking the CLIP model…"
+
         case .available:
             break
         }
@@ -154,12 +162,16 @@ struct BrowserAIWorkspaceView: View {
         switch clip.clipIndexStatus {
         case .noFolderSelected:
             return "Select a folder in the sidebar to search."
+
         case .checking:
             return "Checking the CLIP index…"
+
         case .notFound:
             return "No CLIP index covers this folder. Create one in the sidebar to enable search."
+
         case .invalid:
             return "The CLIP index can't be used. Rebuild it in the sidebar to enable search."
+
         case .modelRequired, .valid, .needsUpdate:
             return "Search is temporarily unavailable."
         }

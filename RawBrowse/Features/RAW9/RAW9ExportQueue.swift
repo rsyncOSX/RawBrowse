@@ -13,7 +13,10 @@ nonisolated struct RAW9ExportJob: Identifiable, Sendable {
 }
 
 nonisolated struct RAW9ExportFailure: Identifiable, Sendable {
-    var id: UUID { job.id }
+    var id: UUID {
+        job.id
+    }
+
     let job: RAW9ExportJob
     let message: String
 }
@@ -27,9 +30,15 @@ final class RAW9ExportQueue {
     private(set) var activeJob: RAW9ExportJob?
     private(set) var waitingCount = 0
     private(set) var failures: [RAW9ExportFailure] = []
-    var lastError: String? { failures.last?.message }
+    var lastError: String? {
+        failures.last?.message
+    }
+
     private(set) var isCancellingActiveJob = false
-    var queuedJobs: [RAW9ExportJob] { jobs.map(\.job) }
+    var queuedJobs: [RAW9ExportJob] {
+        jobs.map(\.job)
+    }
+
     var outstandingCount: Int {
         waitingCount + (activeJob == nil ? 0 : 1)
     }
@@ -95,7 +104,7 @@ final class RAW9ExportQueue {
                 } catch {
                     if !task.isCancelled {
                         failures.append(RAW9ExportFailure(job: job,
-                            message: "Could not export \(job.destination.lastPathComponent): \(error.localizedDescription)"))
+                                                          message: "Could not export \(job.destination.lastPathComponent): \(error.localizedDescription)"))
                     }
                 }
                 activeTask = nil
@@ -123,7 +132,9 @@ final class RAW9ExportQueue {
         let pending = jobs
         jobs = []
         waitingCount = 0
-        for entry in pending { entry.scopedURLs.forEach(stopAccess) }
+        for entry in pending {
+            entry.scopedURLs.forEach(stopAccess)
+        }
         cancelActiveJob()
     }
 

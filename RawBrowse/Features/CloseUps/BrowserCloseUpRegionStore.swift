@@ -5,7 +5,9 @@ import PhotoEvidenceContracts
 /// Small app-owned preference records. No RAW bytes, sidecars or AI data change.
 @MainActor final class BrowserCloseUpRegionStore: CloseUpRegionStoring {
     private let defaults: UserDefaults
-    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
 
     func load(for frame: CloseUpFrame) throws -> CloseUpRegionRecord? {
         guard let data = defaults.data(forKey: key(frame.id)) else { return nil }
@@ -13,7 +15,7 @@ import PhotoEvidenceContracts
     }
 
     func save(_ record: CloseUpRegionRecord) throws {
-        defaults.set(try JSONEncoder().encode(record), forKey: key(record.sourceID))
+        try defaults.set(JSONEncoder().encode(record), forKey: key(record.sourceID))
     }
 
     private func key(_ url: URL) -> String {

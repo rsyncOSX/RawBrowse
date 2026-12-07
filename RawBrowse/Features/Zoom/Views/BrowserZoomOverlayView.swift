@@ -21,7 +21,9 @@ struct BrowserZoomOverlayView: View {
         raw9SupportedURL != nil && raw9SupportedURL == selection.selectedFile?.url
     }
 
-    private var raw9SupportedURL: URL? { zoom.raw9SupportedURL }
+    private var raw9SupportedURL: URL? {
+        zoom.raw9SupportedURL
+    }
 
     private var raw9DefaultsURL: URL? {
         zoom.useDevelopedRAW && supportsRAW9 ? raw9SupportedURL : nil
@@ -206,9 +208,9 @@ struct BrowserZoomOverlayView: View {
                             isReduced: zoom.displayedRAWIsReduced ?? true,
                             renderSeconds: zoom.displayedRAWRenderSeconds,
                             isPreparing: zoom.isApplyingRAW9,
-                            isPreparingPreview: zoom.rawPreviewMaximumDimension != nil
+                            isPreparingPreview: zoom.rawPreviewMaximumDimension != nil,
                         )
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if zoomPresentation.isZoomMetadataVisible {
                         ZoomMetadataPanel(
@@ -1099,14 +1101,14 @@ private struct RAWDecodeBadgeView: View {
                 Image(systemName: isReduced ? "photo" : "viewfinder")
             }
         }
-            .font(.system(size: 12, weight: .semibold, design: .monospaced))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(ZoomBadgeStyle.fill, in: Capsule())
-            .fixedSize()
-            .help(isReduced
-                ? Text("Processed at a resolution suited to this view to reduce processing time. Zoom in to load full detail. Time measures the latest render request, including cache retrieval.")
-                : Text("Processed at native resolution for full detail. Time measures the latest render request, including cache retrieval."))
+        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(ZoomBadgeStyle.fill, in: Capsule())
+        .fixedSize()
+        .help(isReduced
+            ? Text("Processed at a resolution suited to this view to reduce processing time. Zoom in to load full detail. Time measures the latest render request, including cache retrieval.")
+            : Text("Processed at native resolution for full detail. Time measures the latest render request, including cache retrieval."))
     }
 }

@@ -11,7 +11,9 @@ struct FeatureOwnershipTests {
         let second = URL(filePath: "/tmp/failed-second.ARW")
         let probe = SidecarRetryProbe()
         let session = RAW9EditingSession(load: { _ in RAW9Adjustments() }, save: { adjustments, url in
-            if probe.shouldFail { throw CocoaError(.fileWriteNoPermission) }
+            if probe.shouldFail {
+                throw CocoaError(.fileWriteNoPermission)
+            }
             probe.saved[url] = adjustments
         })
         _ = session.prepare(for: first)
@@ -110,8 +112,8 @@ struct FeatureOwnershipTests {
                     await release.wait()
                 }
                 let candidate = DeepAIReviewInputCandidate(fileID: UUID(), fileName: "photo.jpg",
-                    url: folder.url.appending(path: "photo.jpg"), burstRank: 1,
-                    normalSharpnessScore: nil, subjectLabel: nil, normalizedAFPoint: nil)
+                                                           url: folder.url.appending(path: "photo.jpg"), burstRank: 1,
+                                                           normalSharpnessScore: nil, subjectLabel: nil, normalizedAFPoint: nil)
                 return DeepAIReviewRequest(groupID: 1, groupSignature: signature, candidates: [candidate],
                                            preset: .auto, scope: .full, scoringSource: .embeddedPreview)
             }
@@ -120,10 +122,13 @@ struct FeatureOwnershipTests {
         switch transition {
         case "select":
             #expect(model.selectFolder(BrowserFolderItem(url: URL(filePath: "/tmp/other-review-catalog"))))
+
         case "refresh":
             await model.refreshSelectedFolder()?.value
+
         case "remove":
             await model.removeRootCatalog(folder)
+
         default:
             await model.clearRememberedCatalogs()
         }
@@ -182,7 +187,9 @@ struct FeatureOwnershipTests {
         #expect(model.folderAccessFailure == nil)
         #expect(contents.selectedFolder?.url.path == target.url.path)
         // Drain asynchronous scan/catalog work before the temporary root is removed.
-        while contents.isScanning { await Task.yield() }
+        while contents.isScanning {
+            await Task.yield()
+        }
         await model.clearRememberedCatalogs()
     }
 
@@ -352,7 +359,9 @@ struct FeatureOwnershipTests {
             finished = true
         }
         // Wait for cancellation admission, rather than relying on scheduler timing.
-        while !worker.isCancelled { await Task.yield() }
+        while !worker.isCancelled {
+            await Task.yield()
+        }
         #expect(!finished)
         #expect(downloads.beginDownload(.sam3) { Issue.record("Shutdown must reject downloads") } == nil)
         release.open()
@@ -378,7 +387,9 @@ struct FeatureOwnershipTests {
             #expect(await model.prepareForTermination(exports: exports) == nil)
             finished = true
         }
-        while !worker.isCancelled { await Task.yield() }
+        while !worker.isCancelled {
+            await Task.yield()
+        }
         #expect(!finished)
         #expect(!cleanedUp)
         release.open()
@@ -405,7 +416,9 @@ struct FeatureOwnershipTests {
             #expect(await model.prepareForTermination(exports: exports) == nil)
             finished = true
         }
-        while !writer.isCancelled { await Task.yield() }
+        while !writer.isCancelled {
+            await Task.yield()
+        }
         #expect(!finished)
         #expect(model.clip.isIndexing)
         release.open()

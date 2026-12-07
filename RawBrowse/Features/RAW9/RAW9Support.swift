@@ -232,7 +232,7 @@ actor RAW9PreviewRenderer {
     func render(url: URL, adjustments: RAW9Adjustments, bitDepth: RAWPreviewBitDepth = .eightBit,
                 maximumDimension: CGFloat? = nil) throws -> CGImage {
         // Core Image creates autoreleased render resources on the actor's worker thread.
-        return try autoreleasepool {
+        try autoreleasepool {
             try renderPreview(url: url, adjustments: adjustments, bitDepth: bitDepth, maximumDimension: maximumDimension)
         }
     }
@@ -240,7 +240,7 @@ actor RAW9PreviewRenderer {
     private func renderPreview(url: URL, adjustments: RAW9Adjustments, bitDepth: RAWPreviewBitDepth,
                                maximumDimension: CGFloat?) throws -> CGImage {
         let diagnostic = BrowserPerformance.begin("preview.raw9Render", url,
-            details: ["maximum_dimension": maximumDimension.map { String(Int($0)) } ?? "native"])
+                                                  details: ["maximum_dimension": maximumDimension.map { String(Int($0)) } ?? "native"])
         defer { diagnostic?.end(Task.isCancelled ? "cancelled" : "finished") }
         try Task.checkCancellation()
         let key = try RAW9RenderedPreviewCache.Key(url: url, adjustments: adjustments,
@@ -264,7 +264,7 @@ actor RAW9PreviewRenderer {
             loaded.decoderVersion = version
             nativeSize = loaded.nativeSize
             BrowserPerformance.event("preview.raw9Source", fields: ["path": url.path,
-                "native_width": nativeSize.width, "native_height": nativeSize.height])
+                                                                    "native_width": nativeSize.width, "native_height": nativeSize.height])
             defaults = (loaded.luminanceNoiseReductionAmount, loaded.sharpnessAmount, loaded.contrastAmount)
             defaultTemperature = loaded.neutralTemperature
             defaultTint = loaded.neutralTint

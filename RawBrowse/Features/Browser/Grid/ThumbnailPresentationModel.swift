@@ -23,7 +23,7 @@ final class ThumbnailPresentationModel {
     func load(request: ThumbnailRequest, imageLoader: @MainActor () async -> NSImage?) async {
         guard !Task.isCancelled else { return }
         let diagnostic = BrowserPerformance.begin("thumbnail.presentationDelivery", request.url,
-            details: ["target_pixels": String(request.targetSize)])
+                                                  details: ["target_pixels": String(request.targetSize)])
         var outcome = "superseded"
         defer { diagnostic?.end(Task.isCancelled ? "cancelled" : outcome) }
         let token = UUID()
@@ -34,7 +34,9 @@ final class ThumbnailPresentationModel {
         self.request = request
         isLoading = true
         defer {
-            if generation == token { isLoading = false }
+            if generation == token {
+                isLoading = false
+            }
         }
         let result = await imageLoader()
         guard !Task.isCancelled, generation == token,

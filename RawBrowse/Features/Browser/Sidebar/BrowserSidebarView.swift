@@ -345,7 +345,9 @@ private struct SidebarIndexPanel: View {
     }
 
     private var indexingProgressText: String {
-        if clip.isCancellingIndex { return "Waiting for indexing to stop…" }
+        if clip.isCancellingIndex {
+            return "Waiting for indexing to stop…"
+        }
         guard let progress = clip.indexingProgress else { return "Discovering images…" }
         let count = "Indexing \(progress.completed) of \(progress.total)"
         return progress.currentFileName.map { "\(count) · \($0)" } ?? count

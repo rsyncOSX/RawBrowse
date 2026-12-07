@@ -90,7 +90,9 @@ struct SidebarLocationsTests {
 
         // Selecting it asks too, and never scans a folder it cannot read.
         #expect(!model.selectFolder(locked))
-        for _ in 0..<5 { await Task.yield() }
+        for _ in 0 ..< 5 {
+            await Task.yield()
+        }
         #expect(asked == [disk.url, disk.url])
         #expect(model.contents.selectedFolder == nil)
     }

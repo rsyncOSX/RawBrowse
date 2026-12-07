@@ -5,7 +5,10 @@ import Observation
 final class SettingsModel {
     enum LoadState { case unread, loading, ready, failed }
     private(set) var loadState: LoadState
-    var isReady: Bool { loadState == .ready }
+    var isReady: Bool {
+        loadState == .ready
+    }
+
     private var storedValues: BrowserSettings
     var values: BrowserSettings {
         get { storedValues }
@@ -14,6 +17,7 @@ final class SettingsModel {
             storedValues = newValue
         }
     }
+
     private(set) var settingsError: String?
     private(set) var hasUnsavedChanges = false
     @ObservationIgnored private var loadTask: Task<Void, Never>?

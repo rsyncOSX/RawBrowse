@@ -1,13 +1,13 @@
 import Foundation
-import Testing
 import PhotoEvidenceContracts
 import PhotoEvidenceUI
 @testable import RawBrowse
+import Testing
 
 @Suite("Close-ups host integration") @MainActor
 struct CloseUpTests {
     @Test(arguments: [false, true])
-    func afPreferenceSurvivesPreviewReset(enabled: Bool) {
+    func `af preference survives preview reset`(enabled: Bool) {
         let presentation = ZoomPresentationState()
         presentation.isZoomFocusPointVisible = enabled
         presentation.zoomScale = 3
@@ -16,12 +16,14 @@ struct CloseUpTests {
         #expect(presentation.zoomScale == 1)
     }
 
-    @Test func adapterIncludesAllSelectedImagesWithStableSourceRevisions() async throws {
+    @Test func `adapter includes all selected images with stable source revisions`() async throws {
         let directory = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let urls = ["a.jpg", "b.jpg", "c.jpg"].map { directory.appending(path: $0) }
-        for url in urls { try Data([1, 2, 3]).write(to: url) }
+        for url in urls {
+            try Data([1, 2, 3]).write(to: url)
+        }
         let firstFiles = urls.map { BrowserFileItem(url: $0) }
         let selection = SelectionModel()
         selection.replaceDisplayedFiles(firstFiles)
@@ -37,7 +39,7 @@ struct CloseUpTests {
         #expect(first[0].revision != replaced[0].revision)
     }
 
-    @Test func preferencesRestoreRegionsInNewModelAndRejectChangedSource() throws {
+    @Test func `preferences restore regions in new model and reject changed source`() throws {
         let suite = "PhotoEvidenceTests." + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }

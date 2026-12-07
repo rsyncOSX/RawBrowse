@@ -63,7 +63,7 @@ nonisolated struct DeepAIReviewInputCandidate: Equatable, Identifiable, Sendable
     let subjectLabel: String?
     let normalizedAFPoint: CGPoint?
     /// Capture ISO; scales noise suppression in subject-detail scoring.
-    var iso: Int? = nil
+    var iso: Int?
 }
 
 nonisolated struct DeepAIReviewRequest: Equatable, Sendable {
@@ -101,7 +101,10 @@ nonisolated struct DeepAIReviewCandidate: Equatable, Identifiable, Sendable {
     let autofocusInsideMask: Bool?
     /// A usable mask from the requested prompt; does not verify subject anatomy.
     let promptVerified: Bool?
-    var requestedPromptObtained: Bool? { promptVerified }
+    var requestedPromptObtained: Bool? {
+        promptVerified
+    }
+
     let usedFallbackMask: Bool
     let issues: [DeepAIReviewCandidateIssue]
 }
@@ -430,14 +433,14 @@ nonisolated struct RawBrowseDeepReviewImageDecoder: DeepAIReviewImageDecoding, S
     ) async throws -> CGImage {
         try Task.checkCancellation()
         guard let image = await BrowserImageLoader.shared.thumbnail(
-            for: candidate.url,
-            targetSize: maximumPixelSize,
-        ),
-            let cgImage = image.cgImage(
-                forProposedRect: nil,
-                context: nil,
-                hints: nil,
-            )
+                  for: candidate.url,
+                  targetSize: maximumPixelSize,
+              ),
+              let cgImage = image.cgImage(
+                  forProposedRect: nil,
+                  context: nil,
+                  hints: nil,
+              )
         else {
             throw DeepAIReviewCandidateIssue.imageDecodeFailed
         }

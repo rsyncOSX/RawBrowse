@@ -14,7 +14,9 @@ final class ZoomModel {
     // A bounded fallback is used until the overlay reports its actual backing-pixel size.
     private var fitPreviewDimension: CGFloat = 2560
     private var needsNativeRAWPreview = false
-    var rawPreviewMaximumDimension: CGFloat? { needsNativeRAWPreview ? nil : fitPreviewDimension }
+    var rawPreviewMaximumDimension: CGFloat? {
+        needsNativeRAWPreview ? nil : fitPreviewDimension
+    }
 
     func updateRAWPreviewViewport(size: CGSize, displayScale: CGFloat, zoomScale: CGFloat) {
         guard size.width > 0, size.height > 0, displayScale > 0 else { return }
@@ -111,9 +113,13 @@ final class ZoomModel {
             var renderedAdjustments: RAW9Adjustments?
             var renderedBitDepth = settingsModel.values.rawPreviewBitDepth
             let diagnostic = BrowserPerformance.begin("preview.presentationDelivery", selectedFile.url,
-                details: ["target_pixels": rawPreviewMaximumDimension.map { String(Int($0)) } ?? "native"])
+                                                      details: ["target_pixels": rawPreviewMaximumDimension.map { String(Int($0)) } ?? "native"])
             var delivered = false
-            defer { if !delivered { diagnostic?.end(Task.isCancelled ? "cancelled" : "failed") } }
+            defer {
+                if !delivered {
+                    diagnostic?.end(Task.isCancelled ? "cancelled" : "failed")
+                }
+            }
             defer {
                 withExtendedLifetime(access) {}
                 if renderOperationID == operationID {
@@ -122,8 +128,8 @@ final class ZoomModel {
                     if !Task.isCancelled, raw9SupportedURL == selectedFile.url,
                        let renderedAdjustments,
                        renderedDimension != rawPreviewMaximumDimension
-                        || renderedAdjustments != raw9.raw9Adjustments
-                        || renderedBitDepth != settingsModel.values.rawPreviewBitDepth {
+                       || renderedAdjustments != raw9.raw9Adjustments
+                       || renderedBitDepth != settingsModel.values.rawPreviewBitDepth {
                         refreshRAW9Preview()
                     }
                 }
@@ -147,7 +153,7 @@ final class ZoomModel {
                         renderedBitDepth = settingsModel.values.rawPreviewBitDepth
                         let started = ContinuousClock.now
                         let preview = try await renderRAWPreview(selectedFile.url, raw9.raw9Adjustments,
-                                                               renderedBitDepth, renderedDimension)
+                                                                 renderedBitDepth, renderedDimension)
                         loadedImage = preview.image
                         loadedRAWIsReduced = preview.isReduced
                         loadedRAWRenderSeconds = Self.seconds(started.duration(to: .now))

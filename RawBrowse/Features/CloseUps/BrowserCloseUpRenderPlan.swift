@@ -68,17 +68,22 @@ actor BrowserCloseUpSourcePlanner {
             let access = await CatalogAccess.shared.lease(for: frame.id)
             defer { withExtendedLifetime(access) {} }
             let backend: BrowserCloseUpRenderPlan.Backend
-            if SupportedFileType.isRenderedImage(frame.id) { backend = .original }
-            else if !inputs.developRAW { backend = .embedded }
-            else {
+            if SupportedFileType.isRenderedImage(frame.id) {
+                backend = .original
+            } else if !inputs.developRAW {
+                backend = .embedded
+            } else {
                 let supported: Bool
-                if let cached = supportCache[frame.revision] { supported = cached }
-                else {
+                if let cached = supportCache[frame.revision] {
+                    supported = cached
+                } else {
                     supported = await supportsRAW9(frame.id)
                     // A cancelled decoder probe can report false. Do not retain
                     // that result as a capability decision for later edits.
                     try Task.checkCancellation()
-                    if supportCache.count > 64 { supportCache.removeAll() }
+                    if supportCache.count > 64 {
+                        supportCache.removeAll()
+                    }
                     supportCache[frame.revision] = supported
                 }
                 backend = supported ? .raw9 : .raw
@@ -86,8 +91,8 @@ actor BrowserCloseUpSourcePlanner {
             let live = backend == .raw9 ? inputs.liveAdjustments[frame.id] : nil
             let sidecar = backend == .raw9 && live == nil
                 ? ImageSourceFingerprint.key(for: RAW9SidecarStore.sidecarURL(for: frame.id)) : nil
-            plans.append(try BrowserCloseUpRenderPlan(frame: frame, backend: backend,
-                bitDepth: inputs.bitDepth, adjustments: live, sidecarRevision: sidecar))
+            try plans.append(BrowserCloseUpRenderPlan(frame: frame, backend: backend,
+                                                      bitDepth: inputs.bitDepth, adjustments: live, sidecarRevision: sidecar))
         }
         try Task.checkCancellation()
         return plans

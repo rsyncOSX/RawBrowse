@@ -1,6 +1,6 @@
-import SwiftUI
 import PhotoEvidenceContracts
 import PhotoEvidenceUI
+import SwiftUI
 
 /// App composition boundary. The package itself never reads browser environments.
 struct BrowserCloseUpsView: View {
@@ -21,11 +21,15 @@ struct BrowserCloseUpsView: View {
 
     private var inputs: BrowserCloseUpRenderingInputs {
         var urls = Set(selection.selectedFiles.map(\.url))
-        if let reference = model.reference { urls.insert(reference.id) }
+        if let reference = model.reference {
+            urls.insert(reference.id)
+        }
         var live: [URL: RAW9Adjustments] = [:]
-        for url in urls { live[url] = raw9.adjustmentsSnapshot(for: url) }
+        for url in urls {
+            live[url] = raw9.adjustmentsSnapshot(for: url)
+        }
         return BrowserCloseUpRenderingInputs(files: selection.selectedFiles.map { BrowserCloseUpFile(url: $0.url, refreshRevision: $0.id) }, reference: model.reference,
-            developRAW: zoom.useDevelopedRAW, bitDepth: settings.values.rawPreviewBitDepth, liveAdjustments: live)
+                                             developRAW: zoom.useDevelopedRAW, bitDepth: settings.values.rawPreviewBitDepth, liveAdjustments: live)
     }
 
     var body: some View {
@@ -44,19 +48,19 @@ struct BrowserCloseUpsView: View {
                 Divider()
             }
             CloseUpPanel(frames: frames, currentFrameID: selection.selectedFile?.url,
-                model: model, renderer: renderer, renderSources: sources, afPoints: afPoints,
-                onActivate: { frame in
-                    guard let file = selection.selectedFiles.first(where: { $0.url == frame.id }) else { return }
-                    browser.openZoom(for: file)
-                }, onUseAFPoint: { frame in
-                    if zoom.presentation.zoomOverlayVisible, zoom.file?.url == frame.id {
-                        zoom.presentation.isZoomFocusPointVisible = true
-                    } else {
-                        guard let file = selection.selectedFiles.first(where: { $0.url == frame.id }) else { return }
-                        browser.openZoom(for: file, showFocusPointOnOpen: true)
-                        zoom.presentation.isZoomFocusPointVisible = true
-                    }
-                }, onClose: onClose)
+                         model: model, renderer: renderer, renderSources: sources, afPoints: afPoints,
+                         onActivate: { frame in
+                             guard let file = selection.selectedFiles.first(where: { $0.url == frame.id }) else { return }
+                             browser.openZoom(for: file)
+                         }, onUseAFPoint: { frame in
+                             if zoom.presentation.zoomOverlayVisible, zoom.file?.url == frame.id {
+                                 zoom.presentation.isZoomFocusPointVisible = true
+                             } else {
+                                 guard let file = selection.selectedFiles.first(where: { $0.url == frame.id }) else { return }
+                                 browser.openZoom(for: file, showFocusPointOnOpen: true)
+                                 zoom.presentation.isZoomFocusPointVisible = true
+                             }
+                         }, onClose: onClose)
         }
         .frame(width: 304)
         .overlay(alignment: .bottom) {
@@ -79,8 +83,7 @@ struct BrowserCloseUpsView: View {
                     model.updateReference(updated.frame)
                 }
                 preparationFailure = nil
-            } catch is CancellationError { return }
-            catch { preparationFailure = error.localizedDescription }
+            } catch is CancellationError { return } catch { preparationFailure = error.localizedDescription }
         }
     }
 }

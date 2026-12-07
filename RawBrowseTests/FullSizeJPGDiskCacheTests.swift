@@ -341,8 +341,8 @@ struct FullSizeJPGDiskCacheTests {
         #expect(zoom.raw9SupportedURL == nil)
     }
 
-    @Test("RAW restoration and resize keep the initial load alive", .timeLimit(.minutes(1))) @MainActor
-    func rawRestorationAndResizeKeepInitialLoadAlive() async throws {
+    @Test(.timeLimit(.minutes(1))) @MainActor
+    func `RAW restoration and resize keep the initial load alive`() async throws {
         let root = try makeTestRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         let source = root.appendingPathComponent("photo.arw")
@@ -400,7 +400,6 @@ struct FullSizeJPGDiskCacheTests {
         #expect(zoom.displayedRAWIsReduced == false)
         zoom.closeZoom()
         #expect(zoom.displayedRAWIsReduced == nil)
-
     }
 
     @Test
@@ -487,7 +486,10 @@ struct FullSizeJPGDiskCacheTests {
 
 private actor PreviewExtractionGate {
     private var arrivals = 0
-    var arrivalCount: Int { arrivals }
+    var arrivalCount: Int {
+        arrivals
+    }
+
     private var workers: [CheckedContinuation<Void, Never>] = []
     private var observers: [(Int, CheckedContinuation<Void, Never>)] = []
 

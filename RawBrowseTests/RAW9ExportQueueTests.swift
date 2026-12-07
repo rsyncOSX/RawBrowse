@@ -149,7 +149,11 @@ struct RAW9ExportQueueTests {
         queue.removeQueuedJob(removed.id)
         #expect(stopped.contains(removed.destination))
         #expect(!stopped.contains(first.destination))
-        if cancelAll { queue.cancelAll() } else { queue.cancelActiveJob() }
+        if cancelAll {
+            queue.cancelAll()
+        } else {
+            queue.cancelActiveJob()
+        }
         #expect(queue.isCancellingActiveJob)
         #expect(queue.activeJob?.id == first.id)
         #expect(!stopped.contains(first.destination))
@@ -217,9 +221,13 @@ private actor FailingExportProbe {
     private(set) var succeeded: [URL] = []
 
     func run(_ job: RAW9ExportJob) throws {
-        if shouldFail { throw CocoaError(.fileWriteNoPermission) }
+        if shouldFail {
+            throw CocoaError(.fileWriteNoPermission)
+        }
         succeeded.append(job.destination)
     }
 
-    func allowSuccess() { shouldFail = false }
+    func allowSuccess() {
+        shouldFail = false
+    }
 }
