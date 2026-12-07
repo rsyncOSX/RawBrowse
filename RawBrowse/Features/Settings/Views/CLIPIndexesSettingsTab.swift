@@ -5,6 +5,7 @@ struct CLIPIndexesSettingsTab: View {
 
     @Environment(CLIPFeatureModel.self) private var clip
     @State private var chosenURL: URL?
+    @AppStorage(SidebarBadgeColor.storageKey) private var badgeColorHex = SidebarBadgeColor.defaultHex
 
     var body: some View {
         Form {
@@ -60,6 +61,20 @@ struct CLIPIndexesSettingsTab: View {
                     }
                 }
             }
+
+            Section("Sidebar") {
+                HStack {
+                    ColorPicker("Index badge color", selection: badgeColor, supportsOpacity: false)
+                    Spacer()
+                    Button("Reset") {
+                        badgeColorHex = SidebarBadgeColor.defaultHex
+                    }
+                    .disabled(badgeColorHex == SidebarBadgeColor.defaultHex)
+                }
+                Text("Used for the CLIP badge of an up-to-date index and the checkmark on folders it covers.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .clipAbsorptionConfirmation(origin: .settings)
@@ -69,6 +84,13 @@ struct CLIPIndexesSettingsTab: View {
                   clip.indexStatus(for: chosen.url) == nil else { return }
             clip.validateCatalogCLIPIndex(at: chosen.url)
         }
+    }
+
+    private var badgeColor: Binding<Color> {
+        Binding(
+            get: { SidebarBadgeColor.color(fromHex: badgeColorHex) },
+            set: { badgeColorHex = SidebarBadgeColor.hex(from: $0) },
+        )
     }
 
     private var entries: [CLIPIndexListEntry] {

@@ -132,6 +132,11 @@ struct FolderOutlineRow: View {
 /// Compact CLIP index marker shown at the trailing edge of a sidebar row.
 struct SidebarIndexBadgeView: View {
     let badge: SidebarIndexBadge
+    @AppStorage(SidebarBadgeColor.storageKey) private var badgeColorHex = SidebarBadgeColor.defaultHex
+
+    private var badgeColor: Color {
+        SidebarBadgeColor.color(fromHex: badgeColorHex)
+    }
 
     var body: some View {
         switch badge {
@@ -149,7 +154,7 @@ struct SidebarIndexBadgeView: View {
         case let .inherited(owner):
             Image(systemName: "checkmark.circle")
                 .font(.caption)
-                .foregroundStyle(.green)
+                .foregroundStyle(badgeColor)
                 .help("Covered by the CLIP index in \(owner.lastPathComponent)")
                 .accessibilityLabel("Covered by the CLIP index in \(owner.lastPathComponent)")
 
@@ -172,7 +177,7 @@ struct SidebarIndexBadgeView: View {
         case .unchecked:
             ("CLIP", .secondary, "This folder holds a CLIP index")
         case .current:
-            ("CLIP", .green, "CLIP index is up to date")
+            ("CLIP", badgeColor, "CLIP index is up to date")
         case let .needsUpdate(count):
             (count > 0 ? "CLIP · \(count) new" : "CLIP · update", .orange, "CLIP index needs an update")
         case .invalid:

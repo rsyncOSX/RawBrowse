@@ -366,6 +366,18 @@ final class CatalogStore {
         return true
     }
 
+    /// A folder found inside a granted root (for example a subfolder of Home)
+    /// carries no security scope of its own, so starting access on it fails.
+    /// While the root's access is open, bookmark the folder and open access
+    /// through the resolved bookmark instead; it then outlives the root grant.
+    private func startBookmarkedAccess(for url: URL) -> Bool {
+        guard isAccessible(url),
+              let catalog = makeCatalog(url),
+              let resolution = try? resolveCatalog(catalog)
+        else { return false }
+        return startSecurityScopedAccess(for: resolution.url)
+    }
+
     func loadRememberedCatalogs() async {
         guard !isLoadingCatalogs else { return }
         isLoadingCatalogs = true
@@ -466,7 +478,9 @@ final class CatalogStore {
 
     func addRootFolder(_ url: URL, asLocationGrant: Bool = false) -> BrowserFolderItem? {
         let standardizedURL = url.standardizedFileURL
-        guard startSecurityScopedAccess(for: standardizedURL) else { return nil }
+        guard startSecurityScopedAccess(for: standardizedURL)
+            || startBookmarkedAccess(for: standardizedURL)
+        else { return nil }
         let folder = BrowserFolderItem(url: standardizedURL)
         if !rootFolders.contains(where: { $0.url == standardizedURL }) {
             rootFolders.append(folder)

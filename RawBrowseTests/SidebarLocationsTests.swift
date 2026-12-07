@@ -45,6 +45,31 @@ struct SidebarLocationsTests {
     }
 
     @Test
+    func `A subfolder of Home without its own scope is added through a bookmark`() {
+        // Only URLs from an open panel or a resolved bookmark can start access.
+        var scoped: Set<URL> = [home.url]
+        let model = makeModel(
+            resolve: { catalog in
+                let url = URL(filePath: catalog.path).standardizedFileURL
+                scoped.insert(url)
+                return (url, false)
+            },
+            openAccess: { scoped.contains($0.standardizedFileURL) },
+        )
+        let pictures = BrowserFolderItem(url: home.url.appending(path: "Pictures_raw"))
+        _ = model.catalog.addRootFolder(home.url, asLocationGrant: true)
+        model.catalog.refreshLocations()
+        model.addFavorite(pictures)
+
+        #expect(model.catalog.favoriteFolders.map(\.url) == [pictures.url.standardizedFileURL])
+        #expect(model.folderAccessFailure == nil)
+
+        // A folder outside every grant is still refused.
+        model.addFavorite(BrowserFolderItem(url: disk.url.appending(path: "Shoot")))
+        #expect(model.catalog.favoriteFolders.count == 1)
+    }
+
+    @Test
     func `Opening a locked location asks for access instead of expanding`() async {
         let model = makeModel()
         var asked: [URL] = []
@@ -150,12 +175,16 @@ struct SidebarLocationsTests {
         #expect(legacy.first?.isGrant == false)
     }
 
-    private func makeModel() -> FileBrowserViewModel {
+    private func makeModel(
+        resolve: @escaping @MainActor (RememberedCatalog) throws -> (url: URL, isStale: Bool) = { (URL(filePath: $0.path), false) },
+        openAccess: @escaping @MainActor (URL) -> Bool = { _ in true },
+    ) -> FileBrowserViewModel {
         let locations = [home, disk]
         let catalog = CatalogStore(
             save: { _ in }, clear: {},
+            resolve: resolve,
             remember: { RememberedCatalog(path: $0.path, bookmarkData: Data([1])) },
-            openAccess: { _ in true }, closeAccess: { _ in }, lease: { _ in nil },
+            openAccess: openAccess, closeAccess: { _ in }, lease: { _ in nil },
             discoverFolders: { _ in [] },
             locations: { locations },
         )

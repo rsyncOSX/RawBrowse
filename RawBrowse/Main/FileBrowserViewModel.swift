@@ -219,7 +219,11 @@ final class FileBrowserViewModel {
     /// Remembers an accessible folder under Favorites.
     func addFavorite(_ folder: BrowserFolderItem) {
         guard !isShuttingDown, catalog.isAccessible(folder.url) else { return }
-        _ = catalog.addRootFolder(folder.url)
+        guard catalog.addRootFolder(folder.url) != nil else {
+            folderAccessFailure = FolderAccessFailure(folder: folder, operation: .addRoot)
+            return
+        }
+        folderAccessFailure = nil
         clip.catalogURLs = catalog.rootFolders.map { $0.url.standardizedFileURL }
     }
 
