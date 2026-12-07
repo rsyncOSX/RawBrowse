@@ -62,6 +62,8 @@ nonisolated struct DeepAIReviewInputCandidate: Equatable, Identifiable, Sendable
     let normalSharpnessScore: Float?
     let subjectLabel: String?
     let normalizedAFPoint: CGPoint?
+    /// Capture ISO; scales noise suppression in subject-detail scoring.
+    var iso: Int? = nil
 }
 
 nonisolated struct DeepAIReviewRequest: Equatable, Sendable {
@@ -631,6 +633,7 @@ nonisolated struct RawBrowseDeepAIReviewPipeline: DeepAIReviewServicing, Sendabl
                     image: image,
                     subjectMask: selected.result.mask,
                     normalizedAFPoint: candidate.normalizedAFPoint,
+                    iso: candidate.iso,
                 )
             } catch is CancellationError {
                 throw CancellationError()

@@ -67,6 +67,7 @@ final class DeepReviewModel {
             let labels = await classify(preparationFiles.map(\.url))
             try Task.checkCancellation()
             var focusPoints: [CGPoint?] = []
+            var isoValues: [Int?] = []
             var measurements: [BurstSharpnessMeasurement?] = []
             focusPoints.reserveCapacity(preparationFiles.count)
             measurements.reserveCapacity(preparationFiles.count)
@@ -88,6 +89,7 @@ final class DeepReviewModel {
                     try Task.checkCancellation()
                 }
                 focusPoints.append(focusPoint)
+                isoValues.append(loadedMetadata?.isoValue)
                 measurements.append(measurement)
             }
             // Sharpness is only comparable within this burst, so scores are made
@@ -97,7 +99,7 @@ final class DeepReviewModel {
                 DeepAIReviewInputCandidate(
                     fileID: file.id, fileName: file.name, url: file.url, burstRank: index + 1,
                     normalSharpnessScore: sharpness[index], subjectLabel: labels[file.url.standardizedFileURL],
-                    normalizedAFPoint: focusPoints[index],
+                    normalizedAFPoint: focusPoints[index], iso: isoValues[index],
                 )
             }
         }
