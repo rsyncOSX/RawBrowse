@@ -12,8 +12,17 @@ struct RawBrowseCommands: Commands {
             Divider()
             Button("Image Browser") { openWindow(id: "main-window") }
                 .keyboardShortcut("1", modifiers: .command)
-            Button("AI Workspace") { openWindow(id: "ai-workspace") }
-                .keyboardShortcut("2", modifiers: .command)
+        }
+        CommandMenu("AI") {
+            Button("Search by Description…", systemImage: "magnifyingglass") { viewModel.focusSearchField() }
+                .keyboardShortcut("f", modifiers: .command)
+            Button("Find Similar Images", systemImage: "photo.stack") { viewModel.findSimilar() }
+                .keyboardShortcut("f", modifiers: [.command, .shift])
+                .disabled(!viewModel.canFindSimilar)
+            Divider()
+            Button("Find Sharpest", systemImage: "sparkle.magnifyingglass") { viewModel.findSharpest() }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+                .disabled(!viewModel.canFindSharpest)
         }
         CommandGroup(replacing: .appInfo) {
             Button("About RawBrowse") {

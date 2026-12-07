@@ -15,8 +15,8 @@ struct FileBrowserView: View {
     @Environment(CLIPFeatureModel.self) private var clip
 
     @Environment(FileBrowserViewModel.self) private var viewModel
-    @Environment(\.openWindow) private var openWindow
     @State private var isExportQueuePresented = false
+    @FocusState private var isSearchFieldFocused: Bool
     @State private var isCloseUpsPresented = false
     @State private var closeUps = CloseUpModel(storage: BrowserCloseUpRegionStore())
     @State private var closeUpRenderer = BrowserCloseUpRenderer()
@@ -55,6 +55,10 @@ struct FileBrowserView: View {
                         resultCount: clip.semanticSearchResults.count, fileCount: contents.files.count,
                     ))
                     .toolbar { toolbarContent }
+                    .searchable(text: searchQuery, placement: .toolbar, prompt: Text("Describe an image"))
+                    .searchFocused($isSearchFieldFocused)
+                    .onSubmit(of: .search) { viewModel.searchByDescription() }
+                    .onChange(of: viewModel.searchFieldFocusRequest) { isSearchFieldFocused = true }
             }
 
             if zoomPresentation.zoomOverlayVisible {
@@ -120,13 +124,20 @@ struct FileBrowserView: View {
             .help("Inspect manual close-ups, detected faces, and animal landmarks in selected images")
             .accessibilityValue(isCloseUpsPresented ? "Shown" : "Hidden")
 
-            Button("AI Workspace", systemImage: "sparkles.rectangle.stack") {
-                openWindow(id: "ai-workspace")
-            }
-            .help("Review, analyze subjects, and search while browsing")
-
             if contents.isScanning || contents.isCreatingThumbnails {
                 ProgressView().controlSize(.small)
+            }
+        }
+    }
+
+    /// The text-search query; clearing the field returns to the folder.
+    private var searchQuery: Binding<String> {
+        Binding {
+            clip.semanticSearchQuery
+        } set: { query in
+            clip.semanticSearchQuery = query
+            if query.isEmpty, clip.isShowingSemanticResults, !clip.isShowingSimilarityResults {
+                clip.clearSemanticSearchResults()
             }
         }
     }

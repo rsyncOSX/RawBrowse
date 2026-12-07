@@ -125,7 +125,6 @@ struct BrowserSidebarView: View {
 private struct SidebarIndexPanel: View {
     @Environment(CatalogStore.self) private var catalog
     @Environment(CLIPFeatureModel.self) private var clip
-    @Environment(FileBrowserViewModel.self) private var viewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -134,27 +133,6 @@ private struct SidebarIndexPanel: View {
             } else {
                 coverageSection
             }
-
-            if clip.isShowingSimilarityResults {
-                Button {
-                    clip.clearSemanticSearchResults()
-                } label: {
-                    Label("Clear Similarity", systemImage: "xmark.circle")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .help("Return to the selected folder")
-            }
-
-            Button {
-                viewModel.startSimilaritySearch()
-            } label: {
-                Label("Find Similar", systemImage: "photo.stack")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .disabled(!viewModel.canFindSimilar)
-            .help("Rank the indexed folder by similarity to the selected image")
         }
         .padding(10)
         .background(.bar)

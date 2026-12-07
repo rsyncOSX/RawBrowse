@@ -27,6 +27,8 @@ final class FileBrowserViewModel {
     let selection: SelectionModel
     let sidebar: SidebarPresentationModel
     let browserPresentation = BrowserPresentationState()
+    /// Bumped to move keyboard focus to the toolbar search field.
+    var searchFieldFocusRequest = 0
     @ObservationIgnored private let refreshRunner = LatestTaskRunner()
     @ObservationIgnored private var workspaceTask: Task<Void, Never>?
     /// Asks the user to allow a folder; returns the folder they allowed.
@@ -97,18 +99,6 @@ final class FileBrowserViewModel {
         }
         sidebar.hierarchyDidChange()
         updateDisplayedFiles()
-    }
-
-    var canFindSimilar: Bool {
-        selection.selectedFile != nil && clip.canSearch
-    }
-
-    var shouldPresentDeepReviewAction: Bool {
-        !selection.selectedFileIDs.isEmpty && deepReview.sam3ModelStatus.isAvailable
-    }
-
-    var canDeepReviewSelection: Bool {
-        shouldPresentDeepReviewAction && !deepReview.deepAIReviewController.isActionUnavailable
     }
 
     var catalogAccessURL: URL? {
@@ -300,18 +290,6 @@ final class FileBrowserViewModel {
 
         case .select, .refresh:
             selectFolder(failure.folder)
-        }
-    }
-
-    func startSimilaritySearch() {
-        clip.startSimilaritySearch(anchor: selection.selectedFile)
-    }
-
-    func startDeepReview(groupID: Int, groupSignature: BurstGroupSignature, files: [BrowserFileItem]) async {
-        let access = files.compactMap { catalog.lease(for: $0.url) }
-        defer { withExtendedLifetime(access) {} }
-        await deepReview.startDeepReview(groupID: groupID, groupSignature: groupSignature, files: files) { [clip] urls in
-            await clip.classifySubjects(in: urls)
         }
     }
 

@@ -215,6 +215,8 @@ final class DeepAIReviewFeature {
     private(set) var state: DeepAIReviewState = .idle
     private(set) var availability: RawBrowseAICapabilityStatus
     private(set) var results: [BurstGroupSignature: DeepAIReviewResult] = [:]
+    /// The most recently finished review, shown on the browser thumbnails.
+    private(set) var latestResult: DeepAIReviewResult?
     private(set) var maskCandidatesByFileID: [UUID: DeepAIReviewCandidate] = [:]
 
     @ObservationIgnored private var service: (any DeepAIReviewServicing)?
@@ -240,6 +242,7 @@ final class DeepAIReviewFeature {
 
     private func clearResults() {
         results.removeAll()
+        latestResult = nil
         maskCandidatesByFileID.removeAll()
         if !isRunning {
             state = .idle
@@ -362,6 +365,7 @@ final class DeepAIReviewFeature {
         guard self.generation == generation, !Task.isCancelled else { return }
         state = .completing(groupID: result.groupID)
         results[result.groupSignature] = result
+        latestResult = result
         rebuildMaskCandidateIndex()
         state = .completed(result)
     }

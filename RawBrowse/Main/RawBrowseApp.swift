@@ -24,14 +24,6 @@ struct RawBrowseApp: App {
             RawBrowseCommands(viewModel: viewModel)
         }
 
-        Window("AI Workspace", id: "ai-workspace") {
-            BrowserAIWorkspaceView()
-                .browserWorkspace(viewModel)
-                .disabled(viewModel.isShuttingDown)
-        }
-        .defaultSize(width: 1200, height: 780)
-        .windowToolbarStyle(.unified)
-
         Settings {
             SettingsView()
                 .browserWorkspace(viewModel)

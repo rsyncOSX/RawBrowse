@@ -152,6 +152,51 @@ final class CLIPFeatureModel {
             && !isSearching
     }
 
+    /// Why text and similarity search can't run right now; nil when they can.
+    var searchUnavailableReason: String? {
+        if canSearch {
+            return nil
+        }
+        if isSearching {
+            return "A search is already running."
+        }
+        if isIndexing {
+            return "Wait for indexing to finish before searching."
+        }
+        switch clipModelStatus {
+        case .notConfigured:
+            return "Choose and verify a CLIP model in Settings → AI."
+
+        case .missing:
+            return "The selected CLIP model is missing. Choose a model in Settings → AI."
+
+        case .invalid:
+            return "The selected CLIP model could not be verified. Check Settings → AI."
+
+        case .checking:
+            return "Checking the CLIP model…"
+
+        case .available:
+            break
+        }
+        switch clipIndexStatus {
+        case .noFolderSelected:
+            return "Select a folder in the sidebar to search."
+
+        case .checking:
+            return "Checking the CLIP index…"
+
+        case .notFound:
+            return "No CLIP index covers this folder. Create one in the sidebar to enable search."
+
+        case .invalid:
+            return "The CLIP index can't be used. Rebuild it in the sidebar to enable search."
+
+        case .modelRequired, .valid, .needsUpdate:
+            return "Search is temporarily unavailable."
+        }
+    }
+
     init(settings: SettingsModel) {
         settingsModel = settings
     }

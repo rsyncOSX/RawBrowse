@@ -8,6 +8,8 @@ struct BrowserThumbnailCell: View {
     let thumbnailSize: Int
     let displayPath: String?
     var showsRAW9Badge = false
+    /// Find Sharpest's verdict, when this frame was in the latest review.
+    var assessment: DeepAIReviewAssessment?
 
     @State private var presentation = ThumbnailPresentationModel()
 
@@ -56,6 +58,12 @@ struct BrowserThumbnailCell: View {
                         .font(.title3)
                         .symbolRenderingMode(.hierarchical)
                         .foregroundStyle(Color.accentColor)
+                        .padding(6)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if let assessment {
+                    DeepAIReviewVerdictBadge(assessment: assessment)
                         .padding(6)
                 }
             }

@@ -12,10 +12,11 @@ struct BrowserGridView: View {
 
     @Environment(CLIPFeatureModel.self) private var clip
 
+    @Environment(DeepReviewModel.self) private var deepReview
+
     @Environment(FileBrowserViewModel.self) private var viewModel
     @FocusState private var isFocused: Bool
     @State private var horizontalThumbnailCount = 1
-    @Environment(\.openWindow) private var openWindow
 
     private let thumbnailMinimumWidth: CGFloat = 150
     private let thumbnailMaximumWidth: CGFloat = 220
@@ -30,6 +31,7 @@ struct BrowserGridView: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let assessments = deepReview.deepAIReviewController.latestAssessmentsByFileID
             ScrollView {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: gridSpacing) {
                     ForEach(selection.displayedFiles) { file in
@@ -40,6 +42,7 @@ struct BrowserGridView: View {
                             thumbnailSize: settingsModel.values.thumbnailSizeGrid,
                             displayPath: clip.isShowingSemanticResults ? file.url.path : nil,
                             showsRAW9Badge: clip.isShowingSemanticResults,
+                            assessment: assessments[file.id],
                         )
                         .onTapGesture {
                             select(file)
@@ -47,6 +50,7 @@ struct BrowserGridView: View {
                         .onTapGesture(count: 2) {
                             viewModel.openZoom(for: file)
                         }
+                        .contextMenu { contextMenu(for: file) }
                     }
                 }
                 .padding(gridPadding)
@@ -87,7 +91,7 @@ struct BrowserGridView: View {
                         description: Text(
                             clip.semanticSearchQuery.isEmpty
                                 ? "This folder has no RAW, JPEG, TIFF, or PNG files. Open its subfolders with the arrow in the sidebar."
-                                : "Try a different description in the AI Workspace.",
+                                : "Try a different description.",
                         ),
                     )
                 }
@@ -110,10 +114,7 @@ struct BrowserGridView: View {
                         clip.clearSemanticSearchResults()
                     }
                 }
-                Button("Review Selection", systemImage: "sparkles") {
-                    openWindow(id: "ai-workspace")
-                }
-                .disabled(selection.selectedFileIDs.isEmpty)
+                findSharpestControl
             }
             .font(.callout)
             .padding(.horizontal, 16)
@@ -166,6 +167,41 @@ struct BrowserGridView: View {
                 break
             }
             return .handled
+        }
+    }
+
+    /// Find Sharpest, its progress while running, or why it failed. Hidden until
+    /// the subject model is installed, so the bar stays clean without it.
+    @ViewBuilder
+    private var findSharpestControl: some View {
+        let controller = deepReview.deepAIReviewController
+        if let progress = controller.runProgress {
+            ProgressView(value: Double(progress.completed), total: Double(max(progress.total, 1)))
+                .frame(width: 120)
+            Text("Comparing sharpness \(progress.completed) of \(progress.total)")
+                .monospacedDigit()
+            Button("Cancel", action: viewModel.cancelFindSharpest)
+        } else if viewModel.isFindSharpestAvailable {
+            if let failure = controller.failureMessage {
+                Label("Find Sharpest failed", systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+                    .help(failure)
+            }
+            Button("Find Sharpest", systemImage: "sparkle.magnifyingglass", action: viewModel.findSharpest)
+                .disabled(!viewModel.canFindSharpest)
+                .help("Compare how sharp the subject is in the selected frames (Shift-Command-S)")
+        }
+    }
+
+    @ViewBuilder
+    private func contextMenu(for file: BrowserFileItem) -> some View {
+        Button("Find Similar Images", systemImage: "photo.stack") {
+            viewModel.findSimilar(to: file)
+        }
+        .disabled(!clip.canSearch)
+        if selection.selectedFileIDs.contains(file.id), viewModel.isFindSharpestAvailable {
+            Button("Find Sharpest", systemImage: "sparkle.magnifyingglass", action: viewModel.findSharpest)
+                .disabled(!viewModel.canFindSharpest)
         }
     }
 

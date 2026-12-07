@@ -45,6 +45,46 @@ final class DeepAIReviewController {
         feature.maskCandidate(for: fileID)
     }
 
+    func result(for signature: BurstGroupSignature) -> DeepAIReviewResult? {
+        feature.result(for: signature)
+    }
+
+    /// Verdicts from the most recent finished review, keyed by file.
+    var latestAssessmentsByFileID: [UUID: DeepAIReviewAssessment] {
+        guard let result = feature.latestResult else { return [:] }
+        return Dictionary(
+            DeepAIReviewAssessor.assess(result.candidates).map { ($0.candidate.fileID, $0) },
+            uniquingKeysWith: { first, _ in first },
+        )
+    }
+
+    /// Frames done and frames to review while a review runs; nil otherwise.
+    var runProgress: (completed: Int, total: Int)? {
+        switch feature.state {
+        case let .preparing(_, totalCount):
+            (0, totalCount)
+
+        case let .running(progress):
+            (progress.completedCount, progress.totalCount)
+
+        case .completing:
+            nil
+
+        case .idle, .cancelled, .failed, .completed:
+            nil
+        }
+    }
+
+    /// Why the last review could not finish, if it failed.
+    var failureMessage: String? {
+        guard case let .failed(_, failure) = feature.state else { return nil }
+        return switch failure {
+        case let .modelUnavailable(reason): reason
+        case .noCandidates: "There are no selected images to compare."
+        case let .pipelineFailed(reason): "Subject detection failed: \(reason)"
+        }
+    }
+
     func mask(
         for candidate: DeepAIReviewCandidate,
         in files: [BrowserFileItem],
