@@ -46,7 +46,7 @@ struct DeepAIReviewSheetView: View {
 }
 
 private struct DeepAIReviewSheetControls: View {
-    @Bindable var controller: DeepAIReviewController
+    let controller: DeepAIReviewController
     let canRun: Bool
     let onRun: () -> Void
     let onCancel: () -> Void
@@ -55,34 +55,15 @@ private struct DeepAIReviewSheetControls: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Picker("Review target", selection: $controller.preset) {
-                Text("Auto").tag(DeepAIReviewPreset.auto)
-                Text("Full Subject").tag(DeepAIReviewPreset.fullSubject)
-                Text("Head / Face").tag(DeepAIReviewPreset.headFace)
-            }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 420)
-            .disabled(controller.isRunning)
-            .accessibilityHint("Selects the subject target used for local detail review.")
-
-            Picker("Scope", selection: $controller.scope) {
-                Text("Automatic (up to 12)").tag(DeepAIReviewScope.automatic)
-                Text("Fast (up to 8)").tag(DeepAIReviewScope.fast)
-                Text("Full selection").tag(DeepAIReviewScope.full)
-            }
-            .frame(width: 190)
-            .disabled(controller.isRunning)
-            .accessibilityHint("Controls how many selected photos Deep Review analyzes.")
-
             if controller.isRunning {
                 Button("Cancel", role: .cancel, action: onCancel)
                     .buttonStyle(.bordered)
                     .accessibilityHint("Cancels the active Deep Review.")
             } else {
-                Button("Run Deep Review", systemImage: "sparkle.magnifyingglass", action: onRun)
+                Button("Find Sharpest", systemImage: "sparkle.magnifyingglass", action: onRun)
                     .buttonStyle(.borderedProminent)
                     .disabled(!canRun)
-                    .accessibilityHint("Runs local AI subject-detail analysis for these images.")
+                    .accessibilityHint("Finds the subject in each selected image and compares how sharp it is.")
             }
 
             Spacer()
@@ -103,7 +84,7 @@ private struct DeepAIReviewSheetContent: View {
     var body: some View {
         switch state {
         case let .completed(result):
-            DeepAIReviewCompletedContent(
+            DeepAIReviewSharpnessView(
                 controller: controller,
                 files: files,
                 result: result,
@@ -123,7 +104,7 @@ private struct DeepAIReviewSheetContent: View {
                 totalCount: progress.totalCount,
                 currentFileName: progress.currentFileName,
             )
-            DeepAIReviewCandidateTable(candidates: progress.candidates, winnerID: nil)
+            Spacer()
 
         case .completing:
             HStack(spacing: 10) {
@@ -153,7 +134,7 @@ private struct DeepAIReviewSheetContent: View {
             ContentUnavailableView(
                 "Deep Review Cancelled",
                 systemImage: "xmark.circle",
-                description: Text("Run Deep Review again when you are ready."),
+                description: Text("Click Find Sharpest again when you are ready."),
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -167,9 +148,9 @@ private struct DeepAIReviewSheetContent: View {
 
         case .ready:
             ContentUnavailableView(
-                "No Deep Review Yet",
+                "Find the Sharpest Frame",
                 systemImage: "sparkle.magnifyingglass",
-                description: Text("Run local AI subject-detail analysis for the selected images."),
+                description: Text("Select a burst in the browser and click Find Sharpest. RawBrowse finds the subject in each frame and compares how sharp it is."),
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -195,48 +176,7 @@ private struct DeepAIReviewSheetContent: View {
     }
 }
 
-private struct DeepAIReviewCompletedContent: View {
-    let controller: DeepAIReviewController
-    let files: [BrowserFileItem]
-    let result: DeepAIReviewResult
-
-    @State private var selectedCandidateID: UUID?
-
-    private var selectedCandidate: DeepAIReviewCandidate? {
-        selectedCandidateID.flatMap { id in
-            result.candidates.first { $0.fileID == id }
-        }
-    }
-
-    var body: some View {
-        DeepAIReviewSummaryView(result: result)
-
-        HSplitView {
-            DeepAIReviewCandidateTable(
-                candidates: result.candidates,
-                winnerID: result.recommendedFileID,
-                selection: $selectedCandidateID,
-            )
-            .frame(minWidth: 660)
-
-            DeepAIReviewMaskPreview(
-                controller: controller,
-                files: files,
-                candidate: selectedCandidate,
-            )
-            .frame(minWidth: 330, idealWidth: 420)
-        }
-        .task(id: result.timestamp) {
-            let availableIDs = Set(result.candidates.map(\.fileID))
-            if selectedCandidateID.map(availableIDs.contains) != true {
-                selectedCandidateID = result.recommendedFileID
-                    ?? result.candidates.first?.fileID
-            }
-        }
-    }
-}
-
-private struct DeepAIReviewMaskPreview: View {
+struct DeepAIReviewMaskPreview: View {
     let controller: DeepAIReviewController
     let files: [BrowserFileItem]
     let candidate: DeepAIReviewCandidate?
@@ -367,7 +307,7 @@ private struct DeepAIReviewProgressHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Deep reviewing subject detail")
+                Text("Comparing subject sharpness")
                     .font(.headline)
                 Spacer()
                 Text("\(completedCount) of \(totalCount)")
@@ -395,95 +335,7 @@ private struct DeepAIReviewProgressHeader: View {
     }
 }
 
-private struct DeepAIReviewSummaryView: View {
-    let result: DeepAIReviewResult
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                Text(recommendationLabel)
-                    .font(.headline)
-                Text(confidenceTitle)
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(confidenceColor.opacity(0.16), in: Capsule())
-                    .foregroundStyle(confidenceColor)
-                Text(presetTitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Text("Ranking confidence reflects relative detail score separation. Requested masks do not independently verify head or face anatomy.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            if !explanation.isEmpty {
-                Text(explanation)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(recommendationLabel)
-        .accessibilityValue(summaryAccessibilityValue)
-    }
-
-    private var recommendationLabel: String {
-        guard let candidate = result.recommendedCandidate else {
-            return "No reliable winner"
-        }
-        return "Deep Review recommends frame \(candidate.rank)"
-    }
-
-    private var confidenceTitle: LocalizedStringResource {
-        switch result.confidence {
-        case .high: "High ranking confidence"
-        case .medium: "Medium ranking confidence"
-        case .low: "Low ranking confidence"
-        }
-    }
-
-    private var presetTitle: LocalizedStringResource {
-        switch result.preset {
-        case .auto: "Auto"
-        case .fullSubject: "Full Subject"
-        case .headFace: "Head / Face"
-        }
-    }
-
-    private var confidenceColor: Color {
-        switch result.confidence {
-        case .high: .green
-        case .medium: .orange
-        case .low: .gray
-        }
-    }
-
-    private var summaryAccessibilityValue: String {
-        let confidence = switch result.confidence {
-        case .high: "High ranking confidence"
-        case .medium: "Medium ranking confidence"
-        case .low: "Low ranking confidence"
-        }
-        let preset = switch result.preset {
-        case .auto: "Auto target"
-        case .fullSubject: "Full Subject target"
-        case .headFace: "Head or Face target"
-        }
-        if explanation.isEmpty {
-            return "\(confidence). \(preset). Confidence reflects relative detail score separation. Requested masks do not independently verify head or face anatomy."
-        }
-        return "\(confidence). \(preset). \(explanation). Confidence reflects relative detail score separation. Requested masks do not independently verify head or face anatomy."
-    }
-
-    private var explanation: String {
-        let reasons = result.reasons.map(reasonTitle)
-        let cautions = result.cautions.map(issueTitle)
-        return (reasons + cautions).prefix(4).joined(separator: " · ")
-    }
-}
-
-private struct DeepAIReviewCandidateTable: View {
+struct DeepAIReviewCandidateTable: View {
     let candidates: [DeepAIReviewCandidate]
     let winnerID: UUID?
     @Binding var selection: UUID?
@@ -590,15 +442,6 @@ private struct DeepAIReviewCandidateTable: View {
             return "Recommended"
         }
         return candidate.issues.map(issueTitle).joined(separator: " · ")
-    }
-}
-
-private func reasonTitle(_ reason: DeepAIReviewReason) -> String {
-    switch reason {
-    case .strongestSubjectDetail: "Strongest subject detail"
-    case .autofocusInsideSubject: "AF point inside subject"
-    case .localDetailEvidence: "Local detail evidence"
-    case .requestedPromptMatched: "Requested prompt matched"
     }
 }
 

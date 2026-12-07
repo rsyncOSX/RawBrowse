@@ -50,8 +50,8 @@ struct BrowserAIWorkspaceView: View {
         let signature = BurstGroupSignature(files: files, catalog: contents.selectedFolder?.url)
 
         return VStack(alignment: .leading, spacing: 12) {
-            Text("Subject Detail").font(.headline)
-            Text("Compare subject sharpness and inspect subject outlines.")
+            Text("Sharpest Frame").font(.headline)
+            Text("Finds the subject in each selected frame and shows which is sharpest.")
                 .foregroundStyle(.secondary)
             if reviewSignature != nil {
                 Text("Reviewing \(reviewFiles.count) photos from your saved selection.")
@@ -79,7 +79,7 @@ struct BrowserAIWorkspaceView: View {
                 isEmbedded: true,
                 canRunSelection: viewModel.canDeepReviewSelection,
             )
-            .frame(height: 420)
+            .frame(minHeight: 420)
         }
     }
 
