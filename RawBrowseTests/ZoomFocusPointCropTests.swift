@@ -19,7 +19,7 @@ struct ZoomFocusPointCropTests {
 
     @Test(arguments: [
         CGPoint(x: 0.125, y: 0.25), CGPoint(x: 0.875, y: 0.25),
-        CGPoint(x: 0.5, y: 0.0625), CGPoint(x: 0.5, y: 0.5)
+        CGPoint(x: 0.5, y: 0.0625), CGPoint(x: 0.5, y: 0.5),
     ])
     func `points outside crop are hidden`(point: CGPoint) {
         let crop = RAW9Crop(x: 0.25, y: 0.125, width: 0.5, height: 0.25)

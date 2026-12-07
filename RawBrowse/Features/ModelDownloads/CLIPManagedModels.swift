@@ -406,7 +406,8 @@ final nonisolated class GitHubModelDownloadProgress: NSObject, URLSessionDownloa
     /// response as the result, which the service reports as an HTTP error.
     func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
                     newRequest request: URLRequest,
-                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void)
+    {
         let allowed = request.url.map(GitHubAIModelManifest.File.isAllowedRedirect) ?? false
         completionHandler(allowed ? request : nil)
     }
@@ -422,7 +423,8 @@ final nonisolated class GitHubModelDownloadProgress: NSObject, URLSessionDownloa
 
     func urlSession(_: URLSession, downloadTask _: URLSessionDownloadTask,
                     didWriteData _: Int64, totalBytesWritten: Int64,
-                    totalBytesExpectedToWrite _: Int64) {
+                    totalBytesExpectedToWrite _: Int64)
+    {
         let value = min(1, (completed + Double(totalBytesWritten)) / total)
         Task { @MainActor [progress] in progress(value) }
     }

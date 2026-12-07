@@ -59,7 +59,8 @@ final class ZoomModel {
     init(settings: SettingsModel, raw9: RAW9EditingSession,
          imageLoader: BrowserImageLoader = .shared,
          supportsRAW9: @escaping @Sendable (URL) async -> Bool = { await RAW9Support.isSupported(for: $0) },
-         renderRAWPreview: (@MainActor (URL, RAW9Adjustments, RAWPreviewBitDepth, CGFloat?) async throws -> (image: CGImage, isReduced: Bool))? = nil) {
+         renderRAWPreview: (@MainActor (URL, RAW9Adjustments, RAWPreviewBitDepth, CGFloat?) async throws -> (image: CGImage, isReduced: Bool))? = nil)
+    {
         settingsModel = settings
         self.raw9 = raw9
         self.imageLoader = imageLoader
@@ -129,7 +130,8 @@ final class ZoomModel {
                        let renderedAdjustments,
                        renderedDimension != rawPreviewMaximumDimension
                        || renderedAdjustments != raw9.raw9Adjustments
-                       || renderedBitDepth != settingsModel.values.rawPreviewBitDepth {
+                       || renderedBitDepth != settingsModel.values.rawPreviewBitDepth
+                    {
                         refreshRAW9Preview()
                     }
                 }
@@ -147,7 +149,8 @@ final class ZoomModel {
                     let shouldLoadSidecar = raw9.prepare(for: selectedFile.url)
                     let initialAdjustments = raw9.raw9Adjustments
                     if try await prepareRAW9(for: selectedFile.url, shouldLoadSidecar: shouldLoadSidecar,
-                                             initialAdjustments: initialAdjustments) {
+                                             initialAdjustments: initialAdjustments)
+                    {
                         renderedDimension = rawPreviewMaximumDimension
                         renderedAdjustments = raw9.raw9Adjustments
                         renderedBitDepth = settingsModel.values.rawPreviewBitDepth
@@ -188,7 +191,8 @@ final class ZoomModel {
     }
 
     private func prepareRAW9(for url: URL, shouldLoadSidecar: Bool,
-                             initialAdjustments: RAW9Adjustments) async throws -> Bool {
+                             initialAdjustments: RAW9Adjustments) async throws -> Bool
+    {
         let probe = BrowserPerformance.begin("preview.raw9Support", url)
         let supported = await supportsRAW9(url)
         probe?.end(supported ? "supported" : "unsupported")

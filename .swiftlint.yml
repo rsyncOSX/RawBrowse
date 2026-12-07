@@ -22,3 +22,7 @@ opt_in_rules:
 line_length: 135
 type_body_length: 320
 function_body_length: 80
+
+identifier_name:
+  # Conventional names for coordinates, deltas and comparison operands.
+  excluded: [a, b, c, s, x, y, x0, x1, y0, y1, cx, cy, dx, dy, ox, oy, sx, sy]

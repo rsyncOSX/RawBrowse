@@ -75,7 +75,7 @@ struct CLIPIndexScopeTests {
         let standardizedBase = base.standardizedFileURL
         #expect(nested == [
             standardizedBase.appendingPathComponent("birds/kingfisher", isDirectory: true).standardizedFileURL,
-            standardizedBase.appendingPathComponent("travel", isDirectory: true).standardizedFileURL
+            standardizedBase.appendingPathComponent("travel", isDirectory: true).standardizedFileURL,
         ])
         #expect(CLIPIndexScope.owner(
             of: standardizedBase.appendingPathComponent("birds"), root: standardizedBase,

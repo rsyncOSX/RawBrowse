@@ -27,7 +27,8 @@ nonisolated struct BrowserCloseUpRenderPlan: Equatable, Sendable {
     let source: CloseUpRenderSource
 
     init(frame: CloseUpFrame, backend: Backend, bitDepth: RAWPreviewBitDepth,
-         adjustments: RAW9Adjustments? = nil, sidecarRevision: String? = nil) throws {
+         adjustments: RAW9Adjustments? = nil, sidecarRevision: String? = nil) throws
+    {
         self.frame = frame
         self.backend = backend
         self.bitDepth = bitDepth

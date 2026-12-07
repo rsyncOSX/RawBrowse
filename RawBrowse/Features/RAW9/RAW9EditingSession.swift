@@ -107,13 +107,15 @@ final class RAW9EditingSession {
     }
 
     func render(url: URL, adjustments: RAW9Adjustments, bitDepth: RAWPreviewBitDepth,
-                maximumDimension: CGFloat? = nil) async throws -> CGImage {
+                maximumDimension: CGFloat? = nil) async throws -> CGImage
+    {
         try await renderWithDecodeStatus(url: url, adjustments: adjustments, bitDepth: bitDepth,
                                          maximumDimension: maximumDimension).image
     }
 
     func renderWithDecodeStatus(url: URL, adjustments: RAW9Adjustments, bitDepth: RAWPreviewBitDepth,
-                                maximumDimension: CGFloat? = nil) async throws -> (image: CGImage, isReduced: Bool) {
+                                maximumDimension: CGFloat? = nil) async throws -> (image: CGImage, isReduced: Bool)
+    {
         try await raw9Renderer.renderWithDecodeStatus(
             url: url, adjustments: adjustments, bitDepth: bitDepth, maximumDimension: maximumDimension,
         )

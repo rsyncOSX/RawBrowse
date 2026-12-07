@@ -12,7 +12,7 @@ struct AboutRawBrowseView: View {
         ShortcutRow(context: "Zoom", keys: "E", action: "Show or hide histogram and EXIF data"),
         ShortcutRow(context: "Zoom", keys: "A", action: "Show or hide focus point"),
         ShortcutRow(context: "Zoom", keys: "+ / -", action: "Zoom in or out"),
-        ShortcutRow(context: "Zoom", keys: "Esc", action: "Close zoom")
+        ShortcutRow(context: "Zoom", keys: "Esc", action: "Close zoom"),
     ]
 
     var body: some View {

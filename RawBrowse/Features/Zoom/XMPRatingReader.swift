@@ -56,7 +56,7 @@ nonisolated enum XMPRatingReader {
     static let sidecarExtensions: Set<String> = [
         "arw", "sr2", "srf", "nef", "nrw", "cr2", "cr3", "crw", "raf", "orf", "rw2",
         "pef", "ptx", "srw", "x3f", "iiq", "3fr", "fff", "dcr", "kdc", "mrw", "erf",
-        "mef", "mos", "rwl", "bay"
+        "mef", "mos", "rwl", "bay",
     ]
 
     /// The rating for `url`, or nil when no editor has written one. Reading
@@ -65,7 +65,8 @@ nonisolated enum XMPRatingReader {
         if usesSidecar(url),
            let sidecar = sidecarURL(for: url),
            let data = try? Data(contentsOf: sidecar),
-           let value = rating(inXMP: data) {
+           let value = rating(inXMP: data)
+        {
             return XMPRatingInfo(value: value, source: .sidecar(fileName: sidecar.lastPathComponent))
             // Some cameras write an in-camera rating into the RAW itself.
         }

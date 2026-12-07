@@ -124,7 +124,8 @@ struct BrowserZoomOverlayView: View {
                         }
 
                         if !isImageOnlyPreview, zoomPresentation.isZoomFocusPointVisible,
-                           let focusPoint = normalizedFocusPoint {
+                           let focusPoint = normalizedFocusPoint
+                        {
                             FocusPointMarker(
                                 normalizedFocusPoint: focusPoint,
                                 imageSize: CGSize(width: image.width, height: image.height),
@@ -415,77 +416,23 @@ struct BrowserZoomOverlayView: View {
     }
 
     private var rawAdjustmentControls: some View {
-        @Bindable var raw9 = raw9
-        return VStack(spacing: 14) {
-            rawControlGroup("White balance") {
-                adjustmentSlider("Temp K", value: Binding(
-                    get: { raw9.raw9Adjustments.temperature ?? cameraTemperature },
-                    set: { raw9.raw9Adjustments.temperature = $0 },
-                ), range: 2000 ... 50000, fractionDigits: 0, reset: { raw9.raw9Adjustments.temperature = nil })
-                adjustmentSlider("Tint", value: Binding(
-                    get: { raw9.raw9Adjustments.tint ?? cameraTint },
-                    set: { raw9.raw9Adjustments.tint = $0 },
-                ), range: -150 ... 150, reset: { raw9.raw9Adjustments.tint = nil })
-                Button {
-                    isPickingWhiteBalance.toggle()
-                } label: {
-                    Label(isPickingWhiteBalance ? "Cancel picker" : "White balance", systemImage: "eyedropper")
-                }
-                .font(.caption)
-                .frame(minHeight: 24)
-                .foregroundStyle(isPickingWhiteBalance ? .yellow : .secondary)
-                .disabled(isSamplingWhiteBalance || zoom.zoomImage == nil)
-                .help("Click a neutral white or gray area to set white balance")
-            }
-            rawControlGroup("Light") {
-                adjustmentSlider("Exposure", value: $raw9.raw9Adjustments.exposure, range: -5 ... 5, reset: { raw9.raw9Adjustments.exposure = 0 })
-                    .help("Exposure compensation in stops. Zero preserves the default; move left to darken or right to brighten.")
-                adjustmentSlider("Contrast", value: Binding(
-                    get: {
-                        let offset = min(2, max(0, raw9.raw9Adjustments.overallContrast ?? 1)) - 1
-                        return offset < 0 ? -sqrt(-offset) : sqrt(offset)
-                    },
-                    // Give small changes near neutral more slider travel.
-                    set: { raw9.raw9Adjustments.overallContrast = 1 + $0 * abs($0) },
-                ), range: -1 ... 1, fractionDigits: 2,
-                displayedValue: raw9.raw9Adjustments.overallContrast ?? 1, reset: { raw9.raw9Adjustments.overallContrast = nil })
-                    .help("Contrast: 1 is neutral. Fine adjustment near the center; the full range is 0 to 2.")
-                adjustmentSlider("Shadows", value: Binding(
-                    get: { raw9.raw9Adjustments.shadowBoost ?? toneDefaults.shadowBoost },
-                    set: { raw9.raw9Adjustments.shadowBoost = $0 },
-                ), range: 0 ... 2, reset: { raw9.raw9Adjustments.shadowBoost = nil })
-                    .disabled((raw9.raw9Adjustments.globalToneMap ?? toneDefaults.globalToneMap) == 0)
-                    .help("Shadow amount starts at the photo’s decoder default. Lower values darken shadows; higher values lighten them. Requires a nonzero tone curve.")
-                adjustmentSlider("Tone curve", value: Binding(
-                    get: { raw9.raw9Adjustments.globalToneMap ?? toneDefaults.globalToneMap },
-                    set: { raw9.raw9Adjustments.globalToneMap = $0 },
-                ), range: 0 ... 1, reset: { raw9.raw9Adjustments.globalToneMap = nil })
-                    .help("RAW tone curve: 0 is linear; 1 is the full default curve. This is an amount, not a centered adjustment.")
-            }
-            rawControlGroup("Color") {
-                adjustmentSlider("Saturation", value: Binding(
-                    get: { raw9.raw9Adjustments.saturation ?? 1 },
-                    set: { raw9.raw9Adjustments.saturation = $0 },
-                ), range: 0 ... 2, reset: { raw9.raw9Adjustments.saturation = nil })
-                adjustmentSlider("Vibrance", value: Binding(
-                    get: { raw9.raw9Adjustments.vibrance ?? 0 },
-                    set: { raw9.raw9Adjustments.vibrance = $0 },
-                ), range: -1 ... 1, reset: { raw9.raw9Adjustments.vibrance = nil })
-            }
-            rawControlGroup("Detail") {
-                adjustmentSlider("Noise", value: decoderOffsetBinding($raw9.raw9Adjustments.noiseReduction, defaultValue: toneDefaults.noiseReduction),
-                                 range: -toneDefaults.noiseReduction ... (1 - toneDefaults.noiseReduction), reset: { raw9.raw9Adjustments.noiseReduction = 0 })
-                adjustmentSlider("Sharpness", value: Binding(
-                    get: { min(1, max(0, toneDefaults.sharpness + raw9.raw9Adjustments.sharpness)) },
-                    set: { raw9.raw9Adjustments.sharpness = $0 - toneDefaults.sharpness },
-                ), range: 0 ... 1, fractionDigits: 2, reset: { raw9.raw9Adjustments.sharpness = 0 })
-                    .help("RAW sharpness amount: 0 disables sharpening; 1 is the maximum. Starts at the photo’s decoder default.")
-                adjustmentSlider("Detail contrast", value: decoderOffsetBinding($raw9.raw9Adjustments.contrast, defaultValue: toneDefaults.detailContrast),
-                                 range: -toneDefaults.detailContrast ... (1 - toneDefaults.detailContrast), reset: { raw9.raw9Adjustments.contrast = 0 })
-            }
+        RAWAdjustmentControls(
+            cameraTemperature: cameraTemperature,
+            cameraTint: cameraTint,
+            toneDefaults: toneDefaults,
+            isPickingWhiteBalance: $isPickingWhiteBalance,
+            isWhiteBalancePickerDisabled: isSamplingWhiteBalance || zoom.zoomImage == nil,
+            onEditingChanged: adjustmentEditingChanged,
+        )
+    }
+
+    private func adjustmentEditingChanged(_ editing: Bool) {
+        isEditingRAWAdjustment = editing
+        adjustmentRefreshTask?.cancel()
+        isRAWAdjustmentRefreshPending = false
+        if !editing {
+            scheduleRAWAdjustmentRefresh()
         }
-        .controlSize(.small)
-        .tint(.white.opacity(0.8))
     }
 
     private var rawAdjustmentPanel: some View {
@@ -597,18 +544,6 @@ struct BrowserZoomOverlayView: View {
             || isPreparingCrop || isSamplingWhiteBalance || exportQueue.outstandingCount > 0
     }
 
-    private func rawControlGroup(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
-            content()
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
     private func prepareCrop() {
         guard let url = selection.selectedFile?.url else { return }
         isPickingWhiteBalance = false
@@ -646,40 +581,6 @@ struct BrowserZoomOverlayView: View {
                 type: type.identifier, heif10: heif10, sourceAccessURL: sourceAccessURL,
             ))
         }
-    }
-
-    /// Older sidecars can store offsets beyond the decoder's limits. Display their
-    /// effective value without rewriting the saved adjustment until the user edits it.
-    private func decoderOffsetBinding(_ value: Binding<Double>, defaultValue: Double) -> Binding<Double> {
-        Binding(get: { min(1 - defaultValue, max(-defaultValue, value.wrappedValue)) },
-                set: { value.wrappedValue = $0 })
-    }
-
-    private func adjustmentSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, fractionDigits: Int = 1,
-                                  displayedValue: Double? = nil, reset: @escaping () -> Void) -> some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 3) {
-                Text(title)
-                Spacer(minLength: 8)
-                Text(displayedValue ?? value.wrappedValue, format: .number.precision(.fractionLength(fractionDigits)))
-                    .monospacedDigit()
-            }
-            .font(.caption)
-            Slider(value: value, in: range) { editing in
-                isEditingRAWAdjustment = editing
-                adjustmentRefreshTask?.cancel()
-                isRAWAdjustmentRefreshPending = false
-                if !editing {
-                    scheduleRAWAdjustmentRefresh()
-                }
-            }
-            .simultaneousGesture(TapGesture(count: 2).onEnded { reset() })
-            .help("Double-click to reset to the default value")
-            .accessibilityAction(named: Text("Reset to default"), reset)
-            .accessibilityLabel(title)
-            .accessibilityValue((displayedValue ?? value.wrappedValue).formatted(.number.precision(.fractionLength(fractionDigits))))
-        }
-        .frame(maxWidth: .infinity)
     }
 
     private var zoomControlRow: some View {
@@ -888,7 +789,8 @@ struct BrowserZoomOverlayView: View {
               viewportSize.height > 0
         else { return }
         if zoomPresentation.zoomLaunchContext.showFocusPointOnOpen,
-           !zoom.isZoomExifInfoLoaded {
+           !zoom.isZoomExifInfoLoaded
+        {
             return
         }
         applyActualPixelsZoom(imageSize: imageSize, viewportSize: viewportSize)
@@ -1069,46 +971,5 @@ struct BrowserZoomOverlayView: View {
             keyCode: event.keyCode,
             navigationAxis: zoomPresentation.zoomOverlayNavigationAxis,
         ))
-    }
-}
-
-private struct RAWDecodeBadgeView: View {
-    let isReduced: Bool
-
-    let renderSeconds: Double?
-    let isPreparing: Bool
-    let isPreparingPreview: Bool
-
-    private var title: Text {
-        if isPreparing {
-            isPreparingPreview ? Text("Preparing RAW preview…") : Text("Preparing full-detail RAW…")
-        } else if let renderSeconds {
-            isReduced
-                ? Text("RAW Preview · \(renderSeconds, format: .number.precision(.fractionLength(1))) s")
-                : Text("RAW Full detail · \(renderSeconds, format: .number.precision(.fractionLength(1))) s")
-        } else {
-            isReduced ? Text("RAW Preview") : Text("RAW Full detail")
-        }
-    }
-
-    var body: some View {
-        Label {
-            title
-        } icon: {
-            if isPreparing {
-                ProgressView().controlSize(.mini)
-            } else {
-                Image(systemName: isReduced ? "photo" : "viewfinder")
-            }
-        }
-        .font(.system(size: 12, weight: .semibold, design: .monospaced))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .background(ZoomBadgeStyle.fill, in: Capsule())
-        .fixedSize()
-        .help(isReduced
-            ? Text("Processed at a resolution suited to this view to reduce processing time. Zoom in to load full detail. Time measures the latest render request, including cache retrieval.")
-            : Text("Processed at native resolution for full detail. Time measures the latest render request, including cache retrieval."))
     }
 }

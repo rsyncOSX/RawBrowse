@@ -11,7 +11,7 @@ struct BurstSharpnessScorerTests {
         let scores = BurstSharpnessScorer.relativeScores([
             BurstSharpnessMeasurement(focusRatio: 0.2, finalScore: 9),
             BurstSharpnessMeasurement(focusRatio: 0.4, finalScore: 1),
-            nil
+            nil,
         ])
 
         #expect(scores == [0.5, 1.0, nil])
@@ -21,7 +21,7 @@ struct BurstSharpnessScorerTests {
     func `Missing focus ratio falls back to final score for the whole burst`() {
         let scores = BurstSharpnessScorer.relativeScores([
             BurstSharpnessMeasurement(focusRatio: 0.9, finalScore: 2),
-            BurstSharpnessMeasurement(focusRatio: nil, finalScore: 4)
+            BurstSharpnessMeasurement(focusRatio: nil, finalScore: 4),
         ])
 
         #expect(scores == [0.5, 1.0])

@@ -78,7 +78,7 @@ nonisolated enum RAW9Straightening {
     static func apply(to image: CIImage, degrees: Double) -> CIImage {
         guard degrees != 0 else { return image }
         return image.applyingFilter("CIStraightenFilter", parameters: [
-            kCIInputAngleKey: degrees * .pi / 180
+            kCIInputAngleKey: degrees * .pi / 180,
         ])
     }
 
@@ -224,13 +224,15 @@ actor RAW9PreviewRenderer {
     private var lastPreviewIsReduced = false
 
     func renderWithDecodeStatus(url: URL, adjustments: RAW9Adjustments, bitDepth: RAWPreviewBitDepth,
-                                maximumDimension: CGFloat?) throws -> (image: CGImage, isReduced: Bool) {
+                                maximumDimension: CGFloat?) throws -> (image: CGImage, isReduced: Bool)
+    {
         let image = try render(url: url, adjustments: adjustments, bitDepth: bitDepth, maximumDimension: maximumDimension)
         return (image, lastPreviewIsReduced)
     }
 
     func render(url: URL, adjustments: RAW9Adjustments, bitDepth: RAWPreviewBitDepth = .eightBit,
-                maximumDimension: CGFloat? = nil) throws -> CGImage {
+                maximumDimension: CGFloat? = nil) throws -> CGImage
+    {
         // Core Image creates autoreleased render resources on the actor's worker thread.
         try autoreleasepool {
             try renderPreview(url: url, adjustments: adjustments, bitDepth: bitDepth, maximumDimension: maximumDimension)
@@ -238,7 +240,8 @@ actor RAW9PreviewRenderer {
     }
 
     private func renderPreview(url: URL, adjustments: RAW9Adjustments, bitDepth: RAWPreviewBitDepth,
-                               maximumDimension: CGFloat?) throws -> CGImage {
+                               maximumDimension: CGFloat?) throws -> CGImage
+    {
         let diagnostic = BrowserPerformance.begin("preview.raw9Render", url,
                                                   details: ["maximum_dimension": maximumDimension.map { String(Int($0)) } ?? "native"])
         defer { diagnostic?.end(Task.isCancelled ? "cancelled" : "finished") }
@@ -253,7 +256,8 @@ actor RAW9PreviewRenderer {
         Logger.process.debugMessageOnly("RAW 9 preview cache miss; rendering: \(url.lastPathComponent)")
         let started = ContinuousClock.now
         if sourceURL != url || sourceRevision?.fileSize != key.fileSize
-            || sourceRevision?.modificationDate != key.modificationDate {
+            || sourceRevision?.modificationDate != key.modificationDate
+        {
             filter = nil
             sourceURL = nil
             // Intermediates accelerate edits to one photo; discard the previous source's graph.
@@ -314,7 +318,7 @@ actor RAW9PreviewRenderer {
         if (adjustments.overallContrast ?? 1) != 1 || (adjustments.saturation ?? 1) != 1 {
             output = output.applyingFilter("CIColorControls", parameters: [
                 kCIInputContrastKey: adjustments.overallContrast ?? 1,
-                kCIInputSaturationKey: adjustments.saturation ?? 1
+                kCIInputSaturationKey: adjustments.saturation ?? 1,
             ])
         }
         if let vibrance = adjustments.vibrance, vibrance != 0 {
@@ -327,10 +331,12 @@ actor RAW9PreviewRenderer {
     nonisolated static func exportProperties(sourceURL: URL?, image: CGImage) -> [String: Any] {
         var properties: [String: Any] = [:]
         if let sourceURL, let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
-           let original = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] {
+           let original = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any]
+        {
             for key in [kCGImagePropertyExifDictionary, kCGImagePropertyExifAuxDictionary,
                         kCGImagePropertyTIFFDictionary, kCGImagePropertyGPSDictionary,
-                        kCGImagePropertyIPTCDictionary] {
+                        kCGImagePropertyIPTCDictionary]
+            {
                 properties[key as String] = original[key as String]
             }
         }
@@ -473,7 +479,8 @@ nonisolated struct RAW9RenderedPreviewCache {
         let maximumDimension: CGFloat?
 
         init(url: URL, adjustments: RAW9Adjustments, bitDepth: RAWPreviewBitDepth,
-             maximumDimension: CGFloat? = nil) throws {
+             maximumDimension: CGFloat? = nil) throws
+        {
             self.url = url.standardizedFileURL
             let values = try self.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             guard let fileSize = values.fileSize, let modificationDate = values.contentModificationDate else {

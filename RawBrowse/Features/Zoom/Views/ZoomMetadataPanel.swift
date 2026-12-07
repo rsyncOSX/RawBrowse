@@ -10,7 +10,7 @@ struct ZoomMetadataPanel: View {
 
     private let columns = [
         GridItem(.fixed(86), alignment: .trailing),
-        GridItem(.flexible(minimum: 120), alignment: .leading)
+        GridItem(.flexible(minimum: 120), alignment: .leading),
     ]
 
     var body: some View {

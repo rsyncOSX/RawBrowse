@@ -199,10 +199,8 @@ private struct CLIPIndexListSection: View {
     private func statusText(_ status: CLIPIndexStatus) -> some View {
         let (title, color): (LocalizedStringKey, Color) = switch status {
         case .valid: ("Up to date", .green)
-
         case let .needsUpdate(_, _, missing, changed, _, _):
             (missing + changed > 0 ? "\(missing + changed) new" : "Update", .orange)
-
         case .invalid: ("Invalid", .red)
         case .notFound: ("No index yet", .secondary)
         case .modelRequired: ("Model required", .orange)

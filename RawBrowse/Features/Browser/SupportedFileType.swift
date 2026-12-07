@@ -12,7 +12,7 @@ enum SupportedFileType: String, CaseIterable {
         SupportedFileType.jpg.rawValue,
         SupportedFileType.png.rawValue,
         SupportedFileType.tif.rawValue,
-        SupportedFileType.tiff.rawValue
+        SupportedFileType.tiff.rawValue,
     ]
 
     nonisolated static func isRenderedImage(_ url: URL) -> Bool {

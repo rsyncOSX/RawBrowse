@@ -151,7 +151,8 @@ final nonisolated class CLIPSearchEngine: Sendable {
                     continue
                 }
                 if entry.fingerprint != fingerprint
-                    || !entry.artifact.descriptor.matches(provider.backendDescriptor) {
+                    || !entry.artifact.descriptor.matches(provider.backendDescriptor)
+                {
                     changed += 1
                 }
             }
@@ -213,7 +214,8 @@ final nonisolated class CLIPSearchEngine: Sendable {
             let fingerprint = SourceFingerprint(source: source)
             if let existing = oldEntries[fingerprint.standardizedPath],
                existing.fingerprint == fingerprint,
-               existing.artifact.descriptor.matches(provider.backendDescriptor) {
+               existing.artifact.descriptor.matches(provider.backendDescriptor)
+            {
                 entries.append(CLIPIndexEntry(
                     source: source,
                     fingerprint: fingerprint,
@@ -317,7 +319,7 @@ final nonisolated class CLIPSearchEngine: Sendable {
             ("deer", "a photo of a deer"),
             ("animal", "a photo of an animal"),
             ("car", "a photo of a car"),
-            ("landscape", "a landscape photo")
+            ("landscape", "a landscape photo"),
         ]
         var bestByPath: [String: (label: String, score: Float)] = [:]
         for prompt in prompts {

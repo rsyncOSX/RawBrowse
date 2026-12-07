@@ -138,7 +138,7 @@ struct SidebarLocationsTests {
         let catalog = CatalogStore(
             load: { [
                 RememberedCatalog(path: homeURL.path, bookmarkData: Data([1]), isLocationGrant: true),
-                RememberedCatalog(path: favorite.path, bookmarkData: Data([1]))
+                RememberedCatalog(path: favorite.path, bookmarkData: Data([1])),
             ] },
             save: { _ in }, clear: {},
             resolve: { (URL(filePath: $0.path), false) },

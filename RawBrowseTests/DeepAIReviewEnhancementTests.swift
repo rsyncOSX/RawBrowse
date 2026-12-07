@@ -9,7 +9,7 @@ struct DeepAIReviewEnhancementTests {
         arguments: [
             (DeepAIReviewScope.fast, Array(1 ... 8)),
             (DeepAIReviewScope.automatic, Array(4 ... 15)),
-            (DeepAIReviewScope.full, Array(1 ... 15))
+            (DeepAIReviewScope.full, Array(1 ... 15)),
         ],
     )
     func `Scope selects the expected candidates`(scope: DeepAIReviewScope, expectedRanks: [Int]) {

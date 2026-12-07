@@ -58,7 +58,8 @@ nonisolated struct SubjectMaskForeground: Sendable {
             return .grayscaleIntensity
         }
         if mask.alphaInfo == .alphaOnly || (mask.colorSpace?.model == .rgb &&
-            [.first, .last, .premultipliedFirst, .premultipliedLast].contains(mask.alphaInfo)) {
+            [.first, .last, .premultipliedFirst, .premultipliedLast].contains(mask.alphaInfo))
+        {
             return .alpha
         }
         throw SubjectMaskDecodingError.unsupportedEncoding

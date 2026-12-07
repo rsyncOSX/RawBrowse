@@ -711,7 +711,8 @@ private final class FeatureGate {
 
 private nonisolated struct NeverReviewService: DeepAIReviewServicing {
     func review(_: DeepAIReviewRequest,
-                progress _: nonisolated(nonsending) @escaping @Sendable (DeepAIReviewProgress) async -> Void) async throws -> DeepAIReviewResult {
+                progress _: nonisolated(nonsending) @escaping @Sendable (DeepAIReviewProgress) async -> Void) async throws -> DeepAIReviewResult
+    {
         Issue.record("Cancelled preparation must not invoke inference")
         throw DeepAIReviewFailure.noCandidates
     }
@@ -728,7 +729,8 @@ private nonisolated struct NavigationReviewService: DeepAIReviewServicing {
     let release: FeatureGate
 
     func review(_: DeepAIReviewRequest,
-                progress _: nonisolated(nonsending) @escaping @Sendable (DeepAIReviewProgress) async -> Void) async throws -> DeepAIReviewResult {
+                progress _: nonisolated(nonsending) @escaping @Sendable (DeepAIReviewProgress) async -> Void) async throws -> DeepAIReviewResult
+    {
         await started.open()
         await release.wait() // Deliberately non-cooperative inference.
         throw CancellationError()

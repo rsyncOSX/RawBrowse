@@ -92,7 +92,8 @@ struct GitHubAIModelDownloadTests {
     }
 
     private func makeFile(path: String = "config.json", byteCount: Int64 = 10,
-                          sha256: String = String(repeating: "a", count: 64)) -> GitHubAIModelManifest.File {
+                          sha256: String = String(repeating: "a", count: 64)) -> GitHubAIModelManifest.File
+    {
         .init(path: path, url: URL(string: "https://github.com/rsyncOSX/AI-models/releases/download/v1/config.json")!,
               byteCount: byteCount, sha256: sha256)
     }

@@ -153,7 +153,8 @@ actor BrowserImageLoader {
             let saveTiming = BrowserPerformance.begin("thumbnail.encodeAndSave", url)
             defer { saveTiming?.end() }
             if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
-               let jpegData = ThumbnailDiskCache.jpegData(from: cgImage) {
+               let jpegData = ThumbnailDiskCache.jpegData(from: cgImage)
+            {
                 await ThumbnailDiskCache.shared.save(
                     jpegData,
                     for: url,
@@ -387,7 +388,8 @@ actor BrowserImageLoader {
             for location in [locations.fullJPEG, locations.preview, locations.thumbnail].compactMap(\.self) {
                 guard !Task.isCancelled else { return nil }
                 if let data = SonyMakerNoteParser.readEmbeddedJPEGData(at: location, from: url),
-                   jpegData(data, matchesPixelWidth: pixelWidth, height: pixelHeight) {
+                   jpegData(data, matchesPixelWidth: pixelWidth, height: pixelHeight)
+                {
                     return data
                 }
             }
@@ -399,7 +401,8 @@ actor BrowserImageLoader {
             for location in [locations.preview, locations.ifd1JPEG].compactMap(\.self) {
                 guard !Task.isCancelled else { return nil }
                 if let data = NikonMakerNoteParser.readEmbeddedJPEGData(at: location, from: url),
-                   jpegData(data, matchesPixelWidth: pixelWidth, height: pixelHeight) {
+                   jpegData(data, matchesPixelWidth: pixelWidth, height: pixelHeight)
+                {
                     return data
                 }
             }

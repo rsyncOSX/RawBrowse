@@ -134,7 +134,8 @@ final class FileBrowserViewModel {
             }
             // Open on a favorite; Home or a disk only when there are none.
             if contents.selectedFolder == nil,
-               let first = catalog.favoriteFolders.first ?? catalog.rootFolders.first {
+               let first = catalog.favoriteFolders.first ?? catalog.rootFolders.first
+            {
                 selectFolder(first)
             }
         }
@@ -315,7 +316,8 @@ final class FileBrowserViewModel {
     }
 
     func openZoom(for file: BrowserFileItem? = nil, initialZoomMode: BrowserZoomInitialMode = .fit,
-                  showFocusPointOnOpen: Bool = false, preserveViewport: Bool = false) {
+                  showFocusPointOnOpen: Bool = false, preserveViewport: Bool = false)
+    {
         if let file {
             selection.selectedFileID = file.id
         }

@@ -1,0 +1,3 @@
+# Swift Testing names tests with backtick sentences, which identifier_name rejects.
+disabled_rules:
+  - identifier_name
