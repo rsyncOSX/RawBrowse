@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 
 @Observable @MainActor
 final class CatalogStore {
@@ -427,7 +428,10 @@ final class CatalogStore {
                     loadedCatalogs[standardizedURL] = renewed
                     renewedBookmarks = true
                 } else {
-                    unavailablePaths.append(catalog.path)
+                    // The folder is open and usable now; only refreshing its stale
+                    // bookmark failed. Keep the old one and try again next launch
+                    // rather than reporting the folder as unavailable.
+                    Logger.process.warning("CatalogStore: could not renew the bookmark for \(standardizedURL.path, privacy: .public)")
                 }
             }
             let loadedFolder = await BrowserImageLoader.shared.folderItem(at: standardizedURL)

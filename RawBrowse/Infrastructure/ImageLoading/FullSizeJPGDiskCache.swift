@@ -42,8 +42,9 @@ actor FullSizeJPGDiskCache {
         let sourceKey = ImageSourceFingerprint.key(for: sourceURL)
         let variantKey = variant == .embeddedJPG ? "" : ":\(variant.rawValue):raw9"
         let data = Data("\(Self.cacheKeyVersion):\(sourceKey)\(variantKey)".utf8)
-        let digest = Insecure.MD5.hash(data: data)
-        let hash = digest.map { String(format: "%02x", $0) }.joined()
+        // File naming only. Older MD5-named files are no longer looked up and
+        // age out through the least-recently-used eviction.
+        let hash = SHA256.hash(data: data).prefix(16).map { String(format: "%02x", $0) }.joined()
         return cacheDirectory.appendingPathComponent(hash).appendingPathExtension("jpg")
     }
 

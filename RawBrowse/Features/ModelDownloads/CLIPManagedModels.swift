@@ -150,6 +150,16 @@ nonisolated struct GitHubAIModelManifest: Codable, Sendable {
             default: return false
             }
         }
+
+        /// Hosts a download may be redirected to. GitHub serves release assets
+        /// from its own CDN (`*.githubusercontent.com`); anything else is refused
+        /// even though the SHA-256 check would also reject a tampered file.
+        static func isAllowedRedirect(_ url: URL) -> Bool {
+            guard url.scheme == "https", url.user == nil, url.password == nil,
+                  url.port == nil || url.port == 443,
+                  let host = url.host?.lowercased() else { return false }
+            return host == "github.com" || host.hasSuffix(".githubusercontent.com")
+        }
     }
 
     func model(for id: CLIPModelDownloadID) throws -> Model {
@@ -206,17 +216,23 @@ actor GitHubCLIPModelDownloadService: CLIPModelDownloadServicing {
     private let session: URLSession
     private let manifestURL: URL
     private let isEnabled: Bool
+    /// How long a fetched manifest answers status checks. Downloads always fetch afresh.
+    private let manifestLifetime: Duration
+    private var cachedManifest: (result: Result<GitHubAIModelManifest, any Error>, fetchedAt: ContinuousClock.Instant)?
+    private var manifestFetch: Task<GitHubAIModelManifest, any Error>?
 
     init(
         root: URL = URL.applicationSupportDirectory.appending(path: "RawBrowse/AI-models", directoryHint: .isDirectory),
         session: URLSession = .shared,
         manifestURL: URL = GitHubCLIPModelDownloadService.manifestURL,
         isEnabled: Bool = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+        manifestLifetime: Duration = .seconds(60),
     ) {
         self.root = root
         self.session = session
         self.manifestURL = manifestURL
         self.isEnabled = isEnabled
+        self.manifestLifetime = manifestLifetime
     }
 
     func state(for descriptor: CLIPModelDownloadDescriptor) async -> CLIPModelDownloadState {
@@ -226,7 +242,8 @@ actor GitHubCLIPModelDownloadService: CLIPModelDownloadServicing {
         }
         guard isEnabled else { return .notConfigured }
         do {
-            _ = try await fetchModel(descriptor.id)
+            // One manifest answers the status of every model in a refresh.
+            _ = try await manifest(maxAge: manifestLifetime).model(for: descriptor.id)
             return .ready
         } catch {
             return .failed(message: error.localizedDescription)
@@ -238,7 +255,7 @@ actor GitHubCLIPModelDownloadService: CLIPModelDownloadServicing {
         progress: @escaping @MainActor @Sendable (Double) -> Void,
     ) async throws -> URL {
         guard isEnabled else { throw CLIPModelDownloadError.serviceNotConfigured }
-        let model = try await fetchModel(descriptor.id)
+        let model = try await manifest(maxAge: nil).model(for: descriptor.id)
         let staging = root.appending(path: ".staging-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: staging) }
@@ -265,7 +282,13 @@ actor GitHubCLIPModelDownloadService: CLIPModelDownloadServicing {
         if FileManager.default.fileExists(atPath: destination.path) {
             _ = try FileManager.default.replaceItemAt(destination, withItemAt: staging)
         } else {
-            try FileManager.default.moveItem(at: staging, to: destination)
+            do {
+                try FileManager.default.moveItem(at: staging, to: destination)
+            } catch CocoaError.fileWriteFileExists {
+                // Another download of this model installed first while this one
+                // was suspended; replace it with these verified files.
+                _ = try FileManager.default.replaceItemAt(destination, withItemAt: staging)
+            }
         }
         return destination
     }
@@ -282,10 +305,33 @@ actor GitHubCLIPModelDownloadService: CLIPModelDownloadServicing {
         root.appending(path: descriptor.id.rawValue, directoryHint: .isDirectory)
     }
 
-    private func fetchModel(_ id: CLIPModelDownloadID) async throws -> GitHubAIModelManifest.Model {
-        let (data, response) = try await session.data(for: URLRequest(url: manifestURL, cachePolicy: .reloadIgnoringLocalCacheData))
-        try Self.checkResponse(response)
-        return try JSONDecoder().decode(GitHubAIModelManifest.self, from: data).model(for: id)
+    /// The manifest, from the cache when it is younger than `maxAge` (nil: always
+    /// fetch). Concurrent callers share one request.
+    private func manifest(maxAge: Duration?) async throws -> GitHubAIModelManifest {
+        if let maxAge, let cachedManifest, cachedManifest.fetchedAt.duration(to: .now) < maxAge {
+            return try cachedManifest.result.get()
+        }
+        if let manifestFetch {
+            return try await manifestFetch.value
+        }
+        let session = session
+        let manifestURL = manifestURL
+        let fetch = Task { try await Self.fetchManifest(from: manifestURL, session: session) }
+        manifestFetch = fetch
+        let result = await fetch.result
+        manifestFetch = nil
+        cachedManifest = (result, .now)
+        return try result.get()
+    }
+
+    private static func fetchManifest(from url: URL, session: URLSession) async throws -> GitHubAIModelManifest {
+        let (data, response) = try await session.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData))
+        // URLSession follows redirects; only accept a manifest served by GitHub.
+        guard let finalURL = response.url, GitHubAIModelManifest.File.isAllowedRedirect(finalURL) else {
+            throw GitHubAIModelDownloadError.invalidManifest
+        }
+        try checkResponse(response)
+        return try JSONDecoder().decode(GitHubAIModelManifest.self, from: data)
     }
 
     private static func checkResponse(_ response: URLResponse, isManifest: Bool = true) throws {
@@ -354,6 +400,15 @@ final nonisolated class GitHubModelDownloadProgress: NSObject, URLSessionDownloa
                 state.task?.cancel()
             }
         }
+    }
+
+    /// Follow redirects only to GitHub hosts. Refusing one leaves the 3xx
+    /// response as the result, which the service reports as an HTTP error.
+    func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        let allowed = request.url.map(GitHubAIModelManifest.File.isAllowedRedirect) ?? false
+        completionHandler(allowed ? request : nil)
     }
 
     private func finish(_ result: Result<(URL, URLResponse), any Error>) {

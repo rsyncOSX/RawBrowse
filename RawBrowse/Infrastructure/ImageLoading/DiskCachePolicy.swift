@@ -12,19 +12,31 @@ nonisolated struct DiskCachePolicy {
     private var entries: [URL: Entry] = [:]
     private var totalBytes: Int64 = 0
 
-    init(directory: URL, maximumBytes: Int64) throws {
+    static let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
+
+    /// Throws only when the directory itself cannot be listed. A single file
+    /// that cannot be read or evicted is skipped rather than disabling the
+    /// whole cache for the session.
+    init(
+        directory: URL,
+        maximumBytes: Int64,
+        resourceValues: (URL) throws -> URLResourceValues = { try $0.resourceValues(forKeys: DiskCachePolicy.keys) },
+    ) throws {
         self.maximumBytes = max(0, maximumBytes)
         let files = try FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey],
+            at: directory, includingPropertiesForKeys: Array(Self.keys),
         )
         for file in files where file.pathExtension == "jpg" {
-            let values = try file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey])
-            guard values.isRegularFile == true else { continue }
+            guard let values = try? resourceValues(file), values.isRegularFile == true else { continue }
             let bytes = Int64(values.fileSize ?? 0)
             entries[file] = Entry(bytes: bytes, lastUsed: values.contentModificationDate ?? .distantPast)
             totalBytes += bytes
         }
-        try evictIfNeeded()
+        try? evictIfNeeded()
+    }
+
+    var entryCount: Int {
+        entries.count
     }
 
     mutating func recordWrite(_ url: URL, bytes: Int) throws {

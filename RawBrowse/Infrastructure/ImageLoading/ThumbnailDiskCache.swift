@@ -37,8 +37,9 @@ actor ThumbnailDiskCache {
     private func cacheURL(for sourceURL: URL, maxPixelSize: Int) -> URL {
         let sourceKey = ImageSourceFingerprint.key(for: sourceURL)
         let data = Data("\(Self.cacheKeyVersion):\(sourceKey):\(max(maxPixelSize, 1))".utf8)
-        let digest = Insecure.MD5.hash(data: data)
-        let hash = digest.map { String(format: "%02x", $0) }.joined()
+        // File naming only. Older MD5-named files are no longer looked up and
+        // age out through the least-recently-used eviction.
+        let hash = SHA256.hash(data: data).prefix(16).map { String(format: "%02x", $0) }.joined()
         return cacheDirectory.appendingPathComponent(hash).appendingPathExtension("jpg")
     }
 
