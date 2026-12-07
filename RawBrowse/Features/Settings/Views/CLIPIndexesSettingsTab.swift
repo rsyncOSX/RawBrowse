@@ -8,8 +8,8 @@ struct CLIPIndexesSettingsTab: View {
     var body: some View {
         Form {
             CLIPIndexCatalogSection(
-                name: clip.catalogURL?.lastPathComponent,
-                path: clip.catalogURL?.path,
+                name: clip.defaultIndexingDirectoryURL?.lastPathComponent,
+                path: clip.defaultIndexingDirectoryURL?.path,
             )
 
             CLIPIndexStatusSection(

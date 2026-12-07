@@ -6,33 +6,58 @@ import Testing
 @Suite("CLIP feature")
 struct CLIPFeatureTests {
     @Test
-    func `Search uses the catalog index while browsing descendants`() async {
+    func `Indexing targets the top-level catalog while browsing uncovered descendants`() async {
         let catalog = CatalogStore(save: { _ in }, clear: {}, openAccess: { _ in true },
                                    closeAccess: { _ in }, lease: { _ in nil })
         let contents = BrowserContentsModel(discover: { _ in ([], []) })
         let viewModel = FileBrowserViewModel(catalog: catalog, contents: contents)
+        viewModel.clip.folderHasIndex = { _ in false }
         let root = BrowserFolderItem(url: URL(filePath: "/tmp/photos"))
         let other = BrowserFolderItem(url: URL(filePath: "/tmp/photos-other"))
         viewModel.catalog.rootFolders = [root, other]
         viewModel.selectFolder(BrowserFolderItem(url: URL(filePath: "/tmp/photos/trip/day1")))
-        #expect(viewModel.clip.catalogURL == root.url.standardizedFileURL)
+        #expect(viewModel.clip.indexDirectoryURL == nil)
+        #expect(viewModel.clip.defaultIndexingDirectoryURL == root.url.standardizedFileURL)
         viewModel.selectFolder(other)
-        #expect(viewModel.clip.catalogURL == other.url.standardizedFileURL)
+        #expect(viewModel.clip.defaultIndexingDirectoryURL == other.url.standardizedFileURL)
         await viewModel.clearRememberedCatalogs()
-        #expect(viewModel.clip.catalogURL == nil)
+        #expect(viewModel.clip.selectedFolderURL == nil)
+        #expect(viewModel.clip.defaultIndexingDirectoryURL == nil)
+    }
+
+    @Test
+    func `Search uses the nearest index covering the selected folder`() {
+        let catalog = CatalogStore(save: { _ in }, clear: {}, openAccess: { _ in true },
+                                   closeAccess: { _ in }, lease: { _ in nil })
+        let contents = BrowserContentsModel(discover: { _ in ([], []) })
+        let viewModel = FileBrowserViewModel(catalog: catalog, contents: contents)
+        let indexed: Set = ["/tmp/photos", "/tmp/photos/birds"]
+        viewModel.clip.folderHasIndex = { indexed.contains($0.path) }
+        let root = BrowserFolderItem(url: URL(filePath: "/tmp/photos"))
+        let nestedRoot = BrowserFolderItem(url: URL(filePath: "/tmp/photos/travel"))
+        viewModel.catalog.rootFolders = [root, nestedRoot]
+
+        viewModel.selectFolder(BrowserFolderItem(url: URL(filePath: "/tmp/photos/birds/kingfisher")))
+        #expect(viewModel.clip.indexDirectoryURL?.path == "/tmp/photos/birds")
+
+        // A catalog nested inside another is covered by the outer catalog's index.
+        viewModel.selectFolder(BrowserFolderItem(url: URL(filePath: "/tmp/photos/travel/lofoten")))
+        #expect(viewModel.clip.indexDirectoryURL?.path == "/tmp/photos")
+        #expect(viewModel.clip.selectedRootURL?.path == "/tmp/photos")
     }
 
     @Test @MainActor
     func `Index summary remains attributed to its original catalog`() {
         let clip = CLIPFeatureModel(settings: SettingsModel(initialValues: BrowserSettings(), save: { _ in }))
+        clip.folderHasIndex = { _ in false }
         let first = URL(filePath: "/tmp/catalog-a")
         let second = URL(filePath: "/tmp/catalog-b")
         let summary = CLIPIndexSummary(discovered: 4, indexed: 4, failures: [])
-        clip.selectCatalog(first)
-        clip.selectCatalog(second)
+        clip.selectFolder(first, root: first)
+        clip.selectFolder(second, root: second)
         clip.recordIndexSummary(summary, for: first)
         #expect(clip.lastIndexSummary == nil)
-        clip.selectCatalog(first)
+        clip.selectFolder(first, root: first)
         #expect(clip.lastIndexSummary == summary)
     }
 

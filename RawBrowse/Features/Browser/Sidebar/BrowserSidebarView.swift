@@ -149,7 +149,7 @@ private struct SidebarIndexPanel: View {
                         .accessibilityLabel("Indexing folder: \(directory.path)")
                 }
                 indexingProgress
-                if clip.indexingDirectoryURL != clip.catalogURL {
+                if clip.indexingDirectoryURL != clip.indexDirectoryURL {
                     Divider()
                     Text("Selected folder index").font(.caption.weight(.semibold))
                     indexStatus

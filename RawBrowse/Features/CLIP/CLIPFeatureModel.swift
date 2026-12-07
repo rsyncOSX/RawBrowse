@@ -5,7 +5,17 @@ import Observation
 @Observable @MainActor
 final class CLIPFeatureModel {
     let settingsModel: SettingsModel
-    private(set) var catalogURL: URL?
+    /// Folder whose index serves search: the nearest indexed folder at or above
+    /// the selected folder (see `CLIPIndexScope`), or nil when nothing covers it.
+    private(set) var indexDirectoryURL: URL?
+    /// Folder shown in the browser.
+    private(set) var selectedFolderURL: URL?
+    /// Top-level catalog containing the selected folder.
+    private(set) var selectedRootURL: URL?
+    /// Validated index status per index directory, for sidebar rows.
+    private(set) var indexStatuses: [URL: CLIPIndexStatus] = [:]
+    /// Whether a folder holds its own index. Replaceable in tests.
+    @ObservationIgnored var folderHasIndex: (URL) -> Bool = CLIPIndexPaths.containsIndex(in:)
     var catalogURLs: [URL] = []
     @ObservationIgnored var displayedFilesChanged: (@MainActor () -> Void)?
     @ObservationIgnored var indexPresenceChanged: (@MainActor (URL, Bool) -> Void)?
@@ -17,7 +27,7 @@ final class CLIPFeatureModel {
     private(set) var indexingDirectoryURL: URL?
     private var indexSummaries: [URL: CLIPIndexSummary] = [:]
     var lastIndexSummary: CLIPIndexSummary? {
-        catalogURL.flatMap { indexSummaries[$0] }
+        defaultIndexingDirectoryURL.flatMap { indexSummaries[$0] }
     }
 
     var semanticSearchQuery = ""
@@ -37,7 +47,9 @@ final class CLIPFeatureModel {
     @ObservationIgnored private var modelValidationTask: Task<Void, Never>?
     @ObservationIgnored private var indexingTask: Task<Void, Never>?
     @ObservationIgnored private var indexValidationTask: Task<Void, Never>?
-    @ObservationIgnored private var catalogCLIPIndexes: [URL: (engine: CLIPSearchEngine, status: CLIPIndexStatus)] = [:]
+    @ObservationIgnored private var catalogCLIPIndexes: [URL: (engine: CLIPSearchEngine, status: CLIPIndexStatus)] = [:] {
+        didSet { indexStatuses = catalogCLIPIndexes.mapValues(\.status) }
+    }
     @ObservationIgnored private var catalogIndexValidationTasks: [URL: Task<Void, Never>] = [:]
     @ObservationIgnored private let searchRunner = LatestTaskRunner()
     private(set) var semanticFiles: [BrowserFileItem] = []
@@ -62,8 +74,19 @@ final class CLIPFeatureModel {
         settingsModel.values.semanticSearchLimit
     }
 
+    /// Folder that "Index" acts on: the index covering the selected folder, or
+    /// its top-level catalog when nothing covers it.
+    var defaultIndexingDirectoryURL: URL? {
+        indexDirectoryURL ?? selectedRootURL
+    }
+
+    /// Validated status of the index stored in `directory`, if checked.
+    func indexStatus(for directory: URL) -> CLIPIndexStatus? {
+        indexStatuses[directory.standardizedFileURL]
+    }
+
     var canIndexSelectedFolder: Bool {
-        !isRuntimeSuspended && catalogURL != nil
+        !isRuntimeSuspended && defaultIndexingDirectoryURL != nil
             && clipProvider != nil
             && !isIndexing
             && !isSearching
@@ -80,19 +103,51 @@ final class CLIPFeatureModel {
         settingsModel = settings
     }
 
-    func selectCatalog(_ url: URL?) {
-        catalogURL = url?.standardizedFileURL
-        if let catalogURL {
-            useCatalogCLIPIndex(at: catalogURL)
-        } else {
+    /// Selects the browsed folder and the top-level catalog containing it, then
+    /// switches search to the index that covers the folder.
+    func selectFolder(_ folder: URL?, root: URL?) {
+        selectedFolderURL = folder?.standardizedFileURL
+        selectedRootURL = folder == nil ? nil : (root ?? folder)?.standardizedFileURL
+        guard selectedFolderURL != nil else {
+            indexDirectoryURL = nil
             resetCLIPIndexSelection()
+            return
+        }
+        refreshIndexDirectory(force: true)
+    }
+
+    /// Re-resolves which index covers the selected folder, for example after an
+    /// index was created or removed.
+    func refreshIndexDirectory(force: Bool = false) {
+        guard let folder = selectedFolderURL else { return }
+        let owner = CLIPIndexScope.owner(of: folder, root: selectedRootURL, hasIndex: folderHasIndex)
+        guard force || owner != indexDirectoryURL else { return }
+        indexDirectoryURL = owner
+        if let owner {
+            useCatalogCLIPIndex(at: owner)
+        } else {
+            showUncoveredFolder(folder)
         }
     }
 
+    private func showUncoveredFolder(_ folder: URL) {
+        indexValidationTask = nil
+        clipEngine = nil
+        clipEngineDirectoryURL = nil
+        hasCompatibleCLIPIndex = false
+        clipIndexStatus = clipProvider == nil ? .modelRequired : .notFound(folder)
+        clearSemanticSearchResults(keepingQuery: true)
+    }
+
     func removeCatalog(at url: URL) {
-        catalogIndexValidationTasks.removeValue(forKey: url)?.cancel()
-        catalogCLIPIndexes.removeValue(forKey: url)
-        indexSummaries.removeValue(forKey: url)
+        let url = url.standardizedFileURL
+        // Indexes inside the catalog go with it, not only the one at its root.
+        for directory in Set(catalogIndexValidationTasks.keys).union(catalogCLIPIndexes.keys)
+            where directory.isEqualOrDescendant(of: url) {
+            catalogIndexValidationTasks.removeValue(forKey: directory)?.cancel()
+            catalogCLIPIndexes.removeValue(forKey: directory)
+        }
+        indexSummaries = indexSummaries.filter { !$0.key.isEqualOrDescendant(of: url) }
         catalogURLs.removeAll { $0 == url }
     }
 
@@ -134,9 +189,15 @@ final class CLIPFeatureModel {
     }
 
     func startIndexingSelectedFolder() {
+        guard let directory = defaultIndexingDirectoryURL else { return }
+        startIndexing(directory: directory)
+    }
+
+    /// Builds or updates the index stored in `directory`, covering its subtree.
+    func startIndexing(directory: URL) {
+        let directory = directory.standardizedFileURL
         guard !isRuntimeSuspended, !isIndexing else { return }
-        guard let directory = catalogURL,
-              let provider = clipProvider
+        guard let provider = clipProvider
         else {
             clipFeatureError = CLIPFeatureError.modelNotConfigured.description
             return
@@ -225,18 +286,21 @@ final class CLIPFeatureModel {
     }
 
     func validateSelectedFolderCLIPIndex() {
-        guard let directory = catalogURL else {
+        guard selectedFolderURL != nil else {
             clipIndexStatus = .noFolderSelected
             hasCompatibleCLIPIndex = false
             return
         }
-        validateCatalogCLIPIndex(at: directory)
+        refreshIndexDirectory()
+        if let directory = indexDirectoryURL {
+            validateCatalogCLIPIndex(at: directory)
+        }
     }
 
     func validateCatalogCLIPIndex(at directory: URL) {
         guard !isRuntimeSuspended else { return }
         guard let provider = clipProvider else {
-            if catalogURL == directory {
+            if indexDirectoryURL == directory {
                 clipIndexStatus = .modelRequired
                 hasCompatibleCLIPIndex = false
             }
@@ -245,7 +309,7 @@ final class CLIPFeatureModel {
         catalogIndexValidationTasks[directory]?.cancel()
         let engine = makeCLIPEngine(provider: provider, directory: directory)
         catalogCLIPIndexes[directory] = (engine, .checking(directory))
-        if catalogURL == directory {
+        if indexDirectoryURL == directory {
             useCatalogCLIPIndex(at: directory)
         }
         let access = CatalogAccess.shared.lease(for: directory)
@@ -260,7 +324,9 @@ final class CLIPFeatureModel {
             if let indexFileExists = status.indexFileExists {
                 self.indexPresenceChanged?(directory, indexFileExists)
             }
-            if self.catalogURL == directory {
+            // A new or removed index can change which index covers the selection.
+            self.refreshIndexDirectory()
+            if self.indexDirectoryURL == directory {
                 self.useCatalogCLIPIndex(at: directory)
                 if status.allowsSearch {
                     self.settingsModel.values.lastIndexedDirectoryPath = directory.path
@@ -270,12 +336,12 @@ final class CLIPFeatureModel {
                 }
             }
             self.catalogIndexValidationTasks[directory] = nil
-            if self.catalogURL == directory {
+            if self.indexDirectoryURL == directory {
                 self.indexValidationTask = nil
             }
         }
         catalogIndexValidationTasks[directory] = task
-        if catalogURL == directory {
+        if indexDirectoryURL == directory {
             indexValidationTask = task
         }
     }
@@ -340,7 +406,7 @@ final class CLIPFeatureModel {
         semanticSearchResults = []
         semanticFiles = []
         let limit = settingsModel.values.semanticSearchLimit
-        let access = catalogURL.flatMap { CatalogAccess.shared.lease(for: $0) }
+        let access = indexDirectoryURL.flatMap { CatalogAccess.shared.lease(for: $0) }
         return searchRunner.start { [self] token in
             defer { withExtendedLifetime(access) {} }
             defer {
@@ -422,7 +488,7 @@ final class CLIPFeatureModel {
         clipEngine = nil
         clipEngineDirectoryURL = nil
         hasCompatibleCLIPIndex = false
-        clipIndexStatus = catalogURL == nil ? .noFolderSelected : .modelRequired
+        clipIndexStatus = selectedFolderURL == nil ? .noFolderSelected : .modelRequired
         isSearching = false
         clearSemanticSearchResults()
     }
@@ -441,7 +507,7 @@ final class CLIPFeatureModel {
         clipEngine = nil
         clipEngineDirectoryURL = nil
         hasCompatibleCLIPIndex = false
-        clipIndexStatus = catalogURL == nil ? .noFolderSelected : .modelRequired
+        clipIndexStatus = selectedFolderURL == nil ? .noFolderSelected : .modelRequired
         isSearching = false
         clipFeatureError = nil
         clearSemanticSearchResults()
@@ -457,8 +523,8 @@ final class CLIPFeatureModel {
             for directory in self.catalogURLs {
                 self.validateCatalogCLIPIndex(at: directory)
             }
-            if let directory = self.catalogURL {
-                self.useCatalogCLIPIndex(at: directory)
+            if self.selectedFolderURL != nil {
+                self.refreshIndexDirectory(force: true)
             } else if let provider = load.provider,
                       let directoryPath = self.settingsModel.values.lastIndexedDirectoryPath {
                 await self.restoreCLIPEngine(
@@ -485,9 +551,9 @@ final class CLIPFeatureModel {
         ), isDirectory.boolValue else { return }
         let engine = makeCLIPEngine(provider: provider, directory: standardizedDirectory)
         guard await engine.hasCompatibleIndex(),
-              !Task.isCancelled, activeCLIPModelURL == modelURL, catalogURL == nil else { return }
+              !Task.isCancelled, activeCLIPModelURL == modelURL, selectedFolderURL == nil else { return }
         let status = await engine.validateIndex(directory: standardizedDirectory)
-        guard !Task.isCancelled, activeCLIPModelURL == modelURL, catalogURL == nil else { return }
+        guard !Task.isCancelled, activeCLIPModelURL == modelURL, selectedFolderURL == nil else { return }
         clipEngine = engine
         clipEngineDirectoryURL = standardizedDirectory
         clipIndexStatus = status

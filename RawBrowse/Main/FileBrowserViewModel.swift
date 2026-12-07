@@ -183,8 +183,18 @@ final class FileBrowserViewModel {
         selection.clear()
         clip.clearSemanticSearchResults()
         contents.scan(folder, access: catalog.lease(for: folder.url))
-        clip.selectCatalog(catalogAccessURL)
+        clip.selectFolder(folder.url, root: outermostRootURL(for: folder.url))
         return true
+    }
+
+    /// Outermost remembered catalog containing `folderURL`. An index in an outer
+    /// catalog also covers catalogs nested inside it.
+    private func outermostRootURL(for folderURL: URL) -> URL? {
+        let url = folderURL.standardizedFileURL
+        return catalog.rootFolders
+            .map(\.url.standardizedFileURL)
+            .filter { url.isEqualOrDescendant(of: $0) }
+            .min { $0.pathComponents.count < $1.pathComponents.count }
     }
 
     var canRefreshSelectedFolder: Bool {
@@ -277,7 +287,7 @@ final class FileBrowserViewModel {
         zoom.closeZoom()
         contents.clear()
         selection.clear()
-        clip.selectCatalog(nil)
+        clip.selectFolder(nil, root: nil)
         await catalog.clearRememberedCatalogs()
     }
 
@@ -292,7 +302,7 @@ final class FileBrowserViewModel {
             zoom.closeZoom()
             contents.clear()
             selection.clear()
-            clip.selectCatalog(nil)
+            clip.selectFolder(nil, root: nil)
         }
         clip.removeCatalog(at: url)
         await catalog.removeRootCatalog(folder)
