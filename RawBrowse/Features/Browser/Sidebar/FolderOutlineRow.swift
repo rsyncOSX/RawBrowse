@@ -8,6 +8,8 @@ struct FolderOutlineRow: View {
     @Environment(CatalogStore.self) private var catalog
 
     @Environment(FileBrowserViewModel.self) private var viewModel
+
+    @Environment(CLIPFeatureModel.self) private var clip
     let folder: BrowserFolderItem
     let isRootCatalog: Bool
 
@@ -45,6 +47,7 @@ struct FolderOutlineRow: View {
                 Text(displayName)
                     .lineLimit(1)
                 Spacer()
+                SidebarIndexBadgeView(badge: indexBadge)
                 if let imageCountText {
                     Text(imageCountText)
                         .font(.caption)
@@ -56,7 +59,6 @@ struct FolderOutlineRow: View {
             Image(systemName: folder.supportedFileCount > 0 ? "folder.fill" : "folder")
                 .foregroundStyle(folder.supportedFileCount > 0 ? .blue : .secondary)
         }
-        .badge(clipIndexBadge)
     }
 
     private var displayName: String {
@@ -69,9 +71,18 @@ struct FolderOutlineRow: View {
         return "\(folder.supportedFileCount)"
     }
 
-    private var clipIndexBadge: Text? {
-        guard folder.hasCLIPIndex else { return nil }
-        return Text("CLIP", comment: "Sidebar badge indicating that a folder contains a CLIP index.")
+    private var indexBadge: SidebarIndexBadge {
+        let url = folder.url.standardizedFileURL
+        let owner = CLIPIndexScope.owner(of: url, root: catalog.outermostRootURL(containing: url)) {
+            catalog.indexedFolderURLs.contains($0)
+        }
+        return SidebarIndexState.badge(
+            folder: url,
+            isRootCatalog: isRootCatalog,
+            owner: owner,
+            ownerStatus: owner.flatMap { clip.indexStatus(for: $0) },
+            indexingDirectory: clip.indexingDirectoryURL,
+        )
     }
 
     @ViewBuilder
@@ -83,5 +94,65 @@ struct FolderOutlineRow: View {
                 }
             }
         }
+    }
+}
+
+/// Compact CLIP index marker shown at the trailing edge of a sidebar row.
+struct SidebarIndexBadgeView: View {
+    let badge: SidebarIndexBadge
+
+    var body: some View {
+        switch badge {
+        case .hidden:
+            EmptyView()
+
+        case .indexing:
+            ProgressView()
+                .controlSize(.mini)
+                .help("Indexing…")
+
+        case let .ownIndex(health):
+            ownIndexLabel(health)
+
+        case let .inherited(owner):
+            Image(systemName: "checkmark.circle")
+                .font(.caption)
+                .foregroundStyle(.green)
+                .help("Covered by the CLIP index in \(owner.lastPathComponent)")
+                .accessibilityLabel("Covered by the CLIP index in \(owner.lastPathComponent)")
+
+        case .notIndexed:
+            Text("No index")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 1)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4)
+                        .strokeBorder(.secondary, style: StrokeStyle(lineWidth: 0.5, dash: [2, 2]))
+                }
+                .help("No CLIP index covers this catalog")
+        }
+    }
+
+    private func ownIndexLabel(_ health: SidebarIndexHealth) -> some View {
+        let (title, color, help): (String, Color, String) = switch health {
+        case .unchecked:
+            ("CLIP", .secondary, "This folder holds a CLIP index")
+        case .current:
+            ("CLIP", .green, "CLIP index is up to date")
+        case let .needsUpdate(count):
+            (count > 0 ? "CLIP · \(count) new" : "CLIP · update", .orange, "CLIP index needs an update")
+        case .invalid:
+            ("CLIP · invalid", .red, "CLIP index can't be used; rebuild it")
+        }
+        return Text(title)
+            .font(.caption2)
+            .monospacedDigit()
+            .foregroundStyle(color)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
+            .help(help)
     }
 }

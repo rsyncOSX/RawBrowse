@@ -28,6 +28,8 @@ final class CatalogStore {
     @ObservationIgnored private var removedCatalogURLs: Set<URL> = []
 
     @ObservationIgnored private var foldersByID: [BrowserFolderItem.ID: BrowserFolderItem] = [:]
+    /// Standardized URLs of loaded folders that hold their own CLIP index.
+    private(set) var indexedFolderURLs: Set<URL> = []
     @ObservationIgnored var hierarchyChanged: (@MainActor () -> Void)?
     @ObservationIgnored var rootChildrenDiscovered: (@MainActor (BrowserFolderItem) -> Void)?
     @ObservationIgnored var folderChanged: (@MainActor (BrowserFolderItem) -> Void)?
@@ -78,7 +80,21 @@ final class CatalogStore {
                 foldersByID[folder.id] = folder
             }
         }
+        let indexed = Set(foldersByID.values.filter(\.hasCLIPIndex).map(\.url.standardizedFileURL))
+        if indexed != indexedFolderURLs {
+            indexedFolderURLs = indexed
+        }
         hierarchyChanged?()
+    }
+
+    /// Outermost remembered catalog containing `folderURL`. An index in an outer
+    /// catalog also covers catalogs nested inside it.
+    func outermostRootURL(containing folderURL: URL) -> URL? {
+        let url = folderURL.standardizedFileURL
+        return rootFolders
+            .map(\.url.standardizedFileURL)
+            .filter { url.isEqualOrDescendant(of: $0) }
+            .min { $0.pathComponents.count < $1.pathComponents.count }
     }
 
     func clearRememberedCatalogs() async {

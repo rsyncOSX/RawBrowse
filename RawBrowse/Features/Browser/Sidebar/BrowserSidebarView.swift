@@ -58,24 +58,13 @@ struct BrowserSidebarView: View {
                 )
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            SidebarIndexPanel()
-        }
-        .safeAreaInset(edge: .bottom) {
-            HStack {
-                Spacer()
-                Button(role: .destructive) {
-                    browserPresentation.isShowingClearCatalogConfirmation = true
-                } label: {
-                    Label("Clear Remembered Catalogs", systemImage: "trash")
-                        .labelStyle(.iconOnly)
-                }
-                .disabled(catalog.rootFolders.isEmpty)
-                .help("Clear remembered catalogs")
-                .buttonStyle(.borderless)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                Divider()
+                SidebarIndexPanel()
+                Divider()
+                clearCatalogsBar
             }
-            .padding(10)
-            .background(.bar)
         }
         .confirmationDialog(
             "Clear remembered catalogs?",
@@ -90,6 +79,23 @@ struct BrowserSidebarView: View {
         } message: {
             Text("This removes saved catalog entries from the sidebar. It does not delete any files.")
         }
+    }
+
+    private var clearCatalogsBar: some View {
+        HStack {
+            Spacer()
+            Button(role: .destructive) {
+                browserPresentation.isShowingClearCatalogConfirmation = true
+            } label: {
+                Label("Clear Remembered Catalogs", systemImage: "trash")
+                    .labelStyle(.iconOnly)
+            }
+            .disabled(catalog.rootFolders.isEmpty)
+            .help("Clear remembered catalogs")
+            .buttonStyle(.borderless)
+        }
+        .padding(10)
+        .background(.bar)
     }
 
     private func moveSelection(by offset: Int) {
@@ -111,52 +117,17 @@ struct BrowserSidebarView: View {
 }
 
 private struct SidebarIndexPanel: View {
-    @Environment(BrowserContentsModel.self) private var contents
-
     @Environment(CLIPFeatureModel.self) private var clip
     @Environment(FileBrowserViewModel.self) private var viewModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if clip.isIndexing {
-                Button(role: .cancel) {
-                    clip.cancelIndexing()
-                } label: {
-                    Label(clip.isCancellingIndex ? "Cancelling Index…" : "Cancel Indexing", systemImage: "stop.circle")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
-                .disabled(clip.isCancellingIndex)
-                .help(clip.indexingDirectoryURL.map { "Cancel indexing \($0.path)" } ?? "Cancel indexing")
+                indexingSection
             } else {
-                Button {
-                    clip.startIndexingSelectedFolder()
-                } label: {
-                    Label(indexButtonTitle, systemImage: "square.stack.3d.up")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!clip.canIndexSelectedFolder)
-                .help(indexButtonHelp)
+                coverageSection
             }
 
-            if clip.isIndexing {
-                if let directory = clip.indexingDirectoryURL {
-                    Label(directory.path, systemImage: "folder")
-                        .font(.caption)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel("Indexing folder: \(directory.path)")
-                }
-                indexingProgress
-                if clip.indexingDirectoryURL != clip.indexDirectoryURL {
-                    Divider()
-                    Text("Selected folder index").font(.caption.weight(.semibold))
-                    indexStatus
-                }
-            } else {
-                indexStatus
-            }
             if clip.isShowingSimilarityResults {
                 Button {
                     clip.clearSemanticSearchResults()
@@ -180,6 +151,93 @@ private struct SidebarIndexPanel: View {
         }
         .padding(10)
         .background(.bar)
+    }
+
+    @ViewBuilder
+    private var indexingSection: some View {
+        if let directory = clip.indexingDirectoryURL {
+            Label(directory.path, systemImage: "folder")
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel("Indexing folder: \(directory.path)")
+        }
+        indexingProgress
+        Button(role: .cancel) {
+            clip.cancelIndexing()
+        } label: {
+            Label(clip.isCancellingIndex ? "Cancelling Index…" : "Cancel Indexing", systemImage: "stop.circle")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.red)
+        .disabled(clip.isCancellingIndex)
+        .help(clip.indexingDirectoryURL.map { "Cancel indexing \($0.path)" } ?? "Cancel indexing")
+    }
+
+    @ViewBuilder
+    private var coverageSection: some View {
+        if clip.selectedFolderURL == nil || clip.clipIndexStatus == .modelRequired {
+            indexStatus
+        } else if let owner = clip.indexDirectoryURL {
+            VStack(alignment: .leading, spacing: 3) {
+                indexStatus
+                Text(ownerLocation(owner))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .help(owner.path)
+            }
+            if let title = ownerActionTitle {
+                indexButton(title, directory: owner, prominent: true)
+            }
+        } else if let folder = clip.selectedFolderURL {
+            VStack(alignment: .leading, spacing: 3) {
+                statusLabel("No CLIP index", systemImage: "circle.dashed", color: .secondary)
+                Text("An index covers its folder and all subfolders.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            indexButton("Create Index Here", directory: folder, prominent: true)
+            if let root = clip.selectedRootURL, root != folder {
+                indexButton("Index \(root.lastPathComponent)", directory: root, prominent: false)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func indexButton(_ title: String, directory: URL, prominent: Bool) -> some View {
+        let button = Button {
+            clip.startIndexing(directory: directory)
+        } label: {
+            Label(title, systemImage: "square.stack.3d.up")
+                .frame(maxWidth: .infinity)
+        }
+        .disabled(!clip.canIndexSelectedFolder)
+        .help(indexButtonHelp(for: directory))
+        if prominent {
+            button.buttonStyle(.borderedProminent)
+        } else {
+            button.buttonStyle(.bordered)
+        }
+    }
+
+    private func ownerLocation(_ owner: URL) -> String {
+        if owner == clip.selectedFolderURL {
+            return String(localized: "Index in this folder")
+        }
+        let path = SidebarIndexState.displayPath(of: owner, root: clip.selectedRootURL)
+        return String(localized: "Inherited from \(path)")
+    }
+
+    /// Action for the index covering the selected folder, when it needs one.
+    private var ownerActionTitle: String? {
+        switch clip.clipIndexStatus {
+        case .needsUpdate: String(localized: "Update Index")
+        case .invalid: String(localized: "Rebuild Index")
+        case .notFound: String(localized: "Create Index")
+        case .noFolderSelected, .modelRequired, .checking, .valid: nil
+        }
     }
 
     private var indexingProgress: some View {
@@ -254,18 +312,11 @@ private struct SidebarIndexPanel: View {
             .foregroundStyle(.secondary)
     }
 
-    private var indexButtonTitle: String {
-        clip.clipIndexStatus.recommendsUpdate ? "Update Index" : "Index Selected Folder"
-    }
-
-    private var indexButtonHelp: String {
+    private func indexButtonHelp(for directory: URL) -> String {
         if !clip.clipModelStatus.isAvailable {
-            return "Choose and verify a CLIP model in Settings"
+            return String(localized: "Choose and verify a CLIP model in Settings")
         }
-        guard let folder = contents.selectedFolder else {
-            return "Select a folder to index"
-        }
-        return "Recursively synchronize the CLIP index in \(folder.url.path)"
+        return String(localized: "Recursively synchronize the CLIP index in \(directory.path)")
     }
 
     private var completed: Double {
