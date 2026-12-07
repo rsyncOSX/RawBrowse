@@ -102,6 +102,34 @@ struct SidebarLocationsTests {
     }
 
     @Test
+    func `Launch opens a favorite rather than Home`() async throws {
+        let base = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString).standardizedFileURL
+        let homeURL = base.appending(path: "home")
+        let favorite = homeURL.appending(path: "Pictures_raw")
+        try FileManager.default.createDirectory(at: favorite, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let catalog = CatalogStore(
+            load: { [
+                RememberedCatalog(path: homeURL.path, bookmarkData: Data([1]), isLocationGrant: true),
+                RememberedCatalog(path: favorite.path, bookmarkData: Data([1]))
+            ] },
+            save: { _ in }, clear: {},
+            resolve: { (URL(filePath: $0.path), false) },
+            remember: { RememberedCatalog(path: $0.path, bookmarkData: Data([1])) },
+            openAccess: { _ in true }, closeAccess: { _ in }, lease: { _ in nil },
+            discoverFolders: { _ in [] },
+            locations: { [] },
+        )
+        let model = FileBrowserViewModel(catalog: catalog, contents: BrowserContentsModel(discover: { _ in ([], []) }))
+        model.clip.folderHasIndex = { _ in false }
+
+        await model.loadIfNeeded()
+
+        #expect(catalog.favoriteFolders.map(\.url.path) == [favorite.path])
+        #expect(model.contents.selectedFolder?.url.path == favorite.path)
+    }
+
+    @Test
     func `Grants survive a save and reload`() async throws {
         var saved: [RememberedCatalog] = []
         let first = CatalogStore(load: { [] }, save: { saved = $0 }, clear: {},

@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import Observation
 
 struct FolderAccessFailure {
@@ -130,7 +131,9 @@ final class FileBrowserViewModel {
             for folder in catalog.rootFolders {
                 clip.validateCatalogCLIPIndex(at: folder.url.standardizedFileURL)
             }
-            if contents.selectedFolder == nil, let first = catalog.rootFolders.first {
+            // Open on a favorite; Home or a disk only when there are none.
+            if contents.selectedFolder == nil,
+               let first = catalog.favoriteFolders.first ?? catalog.rootFolders.first {
                 selectFolder(first)
             }
         }
@@ -188,13 +191,16 @@ final class FileBrowserViewModel {
         let name = catalog.location(for: folder)?.name ?? folder.name
         let task = Task { [self] in
             defer { accessRequestTask = nil }
-            guard let allowed = await requestFolderAccess(folder.url, name), !isShuttingDown else { return }
+            let picked = await requestFolderAccess(folder.url, name)
+            Self.accessLog.info("Access panel for \(folder.url.path, privacy: .public) returned \(picked?.path ?? "nil", privacy: .public)")
+            guard let allowed = picked, !isShuttingDown else { return }
             let target = folder.url.standardizedFileURL
             // Allowing the folder itself or a folder above it unlocks it. Any
             // other folder the user picked is kept as a favorite instead.
             let unlocks = target.isEqualOrDescendant(of: allowed)
             guard let root = catalog.addRootFolder(allowed, asLocationGrant: unlocks && catalog.location(for: folder) != nil)
             else {
+                Self.accessLog.error("Could not start access to \(allowed.path, privacy: .public)")
                 folderAccessFailure = FolderAccessFailure(folder: BrowserFolderItem(url: allowed), operation: .addRoot)
                 return
             }
@@ -207,6 +213,8 @@ final class FileBrowserViewModel {
         accessRequestTask = task
         return task
     }
+
+    private static let accessLog = Logger(subsystem: "no.blogspot.RawBrowse", category: "FolderAccess")
 
     /// Remembers an accessible folder under Favorites.
     func addFavorite(_ folder: BrowserFolderItem) {

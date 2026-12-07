@@ -76,7 +76,9 @@ struct CLIPIndexesSettingsTab: View {
             indexedFolders: catalog.indexedFolderURLs,
             roots: catalog.rootFolders.map(\.url),
             coveringIndex: clip.indexDirectoryURL,
-            suggestedTarget: clip.defaultIndexingDirectoryURL,
+            suggestedTarget: clip.defaultIndexingDirectoryURL.flatMap { url in
+                catalog.locations.contains { $0.url == url } ? nil : url
+            },
         )
     }
 

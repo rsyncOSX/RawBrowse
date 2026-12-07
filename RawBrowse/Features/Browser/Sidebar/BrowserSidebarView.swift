@@ -123,6 +123,7 @@ struct BrowserSidebarView: View {
 }
 
 private struct SidebarIndexPanel: View {
+    @Environment(CatalogStore.self) private var catalog
     @Environment(CLIPFeatureModel.self) private var clip
     @Environment(FileBrowserViewModel.self) private var viewModel
 
@@ -196,6 +197,15 @@ private struct SidebarIndexPanel: View {
             }
             if let title = ownerActionTitle {
                 indexButton(title, directory: owner, prominent: true)
+            }
+        } else if let folder = clip.selectedFolderURL, catalog.locations.contains(where: { $0.url == folder }) {
+            // Indexing all of Home or a whole disk is never offered.
+            VStack(alignment: .leading, spacing: 3) {
+                statusLabel("No CLIP index", systemImage: "circle.dashed", color: .secondary)
+                Text("Select a photo folder inside it to create an index.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         } else if let folder = clip.selectedFolderURL {
             VStack(alignment: .leading, spacing: 3) {
