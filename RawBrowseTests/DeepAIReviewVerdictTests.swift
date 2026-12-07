@@ -12,7 +12,7 @@ struct DeepAIReviewVerdictTests {
             candidate(rank: 2, score: 1.00),
             candidate(rank: 3, score: 0.96),
             candidate(rank: 4, score: 0.85),
-            candidate(rank: 5, score: nil),
+            candidate(rank: 5, score: nil)
         ])
 
         #expect(assessments.map(\.candidate.rank) == [2, 3, 4, 1, 5])
@@ -24,7 +24,7 @@ struct DeepAIReviewVerdictTests {
     func `A clear winner is the only top pick`() {
         let assessments = DeepAIReviewAssessor.assess([
             candidate(rank: 1, score: 0.50),
-            candidate(rank: 2, score: 0.40),
+            candidate(rank: 2, score: 0.40)
         ])
 
         #expect(DeepAIReviewAssessor.topPicks(assessments).map(\.candidate.rank) == [1])

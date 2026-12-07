@@ -42,7 +42,7 @@ struct ModelDownloadHardeningTests {
     @Test(arguments: [
         "https://github.com/rsyncOSX/AI-models/releases/download/v1/weights",
         "https://objects.githubusercontent.com/github-production-release-asset/1",
-        "https://release-assets.githubusercontent.com/asset/1",
+        "https://release-assets.githubusercontent.com/asset/1"
     ])
     func `redirects to GitHub hosts are followed`(_ url: String) throws {
         #expect(try GitHubAIModelManifest.File.isAllowedRedirect(#require(URL(string: url))))
@@ -53,7 +53,7 @@ struct ModelDownloadHardeningTests {
         "https://example.com/weights",
         "https://githubusercontent.com.example.com/weights",
         "https://user:secret@objects.githubusercontent.com/asset",
-        "https://objects.githubusercontent.com:8443/asset",
+        "https://objects.githubusercontent.com:8443/asset"
     ])
     func `redirects elsewhere are refused`(_ url: String) throws {
         #expect(try !GitHubAIModelManifest.File.isAllowedRedirect(#require(URL(string: url))))
@@ -104,7 +104,7 @@ struct ModelDownloadHardeningTests {
         )
         return try JSONEncoder().encode(GitHubAIModelManifest(schemaVersion: 1, models: [
             .init(id: .clipDataComp, files: [file]),
-            .init(id: .sam3, files: [file]),
+            .init(id: .sam3, files: [file])
         ]))
     }
 }

@@ -245,8 +245,7 @@ private actor LateInstallService: CLIPModelDownloadServicing {
     }
 
     func download(_: CLIPModelDownloadDescriptor,
-                  progress: @escaping @MainActor @Sendable (Double) -> Void) async -> URL
-    {
+                  progress: @escaping @MainActor @Sendable (Double) -> Void) async -> URL {
         await progress(0.5)
         await withCheckedContinuation {
             release = $0
@@ -300,8 +299,7 @@ private actor HeldProgressService: CLIPModelDownloadServicing {
     }
 
     func download(_: CLIPModelDownloadDescriptor,
-                  progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> URL
-    {
+                  progress: @escaping @MainActor @Sendable (Double) -> Void) async throws -> URL {
         await withTaskCancellationHandler {
             await withCheckedContinuation {
                 release = $0

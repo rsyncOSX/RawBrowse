@@ -37,7 +37,7 @@ nonisolated struct SidebarLocation: Equatable, Identifiable, Sendable {
         let home = realHomeDirectory()
         let keys: [URLResourceKey] = [
             .volumeLocalizedNameKey, .volumeIsRootFileSystemKey, .volumeIsBrowsableKey,
-            .volumeIsRemovableKey, .volumeIsEjectableKey,
+            .volumeIsRemovableKey, .volumeIsEjectableKey
         ]
         let volumes = (FileManager.default.mountedVolumeURLs(
             includingResourceValuesForKeys: keys,

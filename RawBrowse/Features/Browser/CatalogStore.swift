@@ -255,8 +255,7 @@ final class CatalogStore {
         folderChildren[folder.id] = children
         // Favorites open on discovery; Home and disks stay as the user left them.
         if rootFolders.contains(where: { $0.id == folder.id }),
-           !grantURLs.contains(folder.url.standardizedFileURL), !children.isEmpty
-        {
+           !grantURLs.contains(folder.url.standardizedFileURL), !children.isEmpty {
             rootChildrenDiscovered?(folder)
         }
     }

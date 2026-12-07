@@ -106,8 +106,7 @@ struct RAWAdjustmentControls: View {
     }
 
     private func adjustmentSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, fractionDigits: Int = 1,
-                                  displayedValue: Double? = nil, reset: @escaping () -> Void) -> some View
-    {
+                                  displayedValue: Double? = nil, reset: @escaping () -> Void) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 3) {
                 Text(title)

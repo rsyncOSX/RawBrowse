@@ -242,8 +242,7 @@ final class CLIPFeatureModel {
         let url = url.standardizedFileURL
         // Indexes inside the catalog go with it, not only the one at its root.
         for directory in Set(catalogIndexValidationTasks.keys).union(catalogCLIPIndexes.keys)
-            where directory.isEqualOrDescendant(of: url)
-        {
+            where directory.isEqualOrDescendant(of: url) {
             catalogIndexValidationTasks.removeValue(forKey: directory)?.cancel()
             catalogCLIPIndexes.removeValue(forKey: directory)
         }
@@ -283,8 +282,7 @@ final class CLIPFeatureModel {
         settingsModel.values.semanticSearchLimit = adjusted
         settingsModel.persistSettings()
         if !semanticSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           hasCompatibleCLIPIndex
-        {
+           hasCompatibleCLIPIndex {
             startSemanticSearch()
         }
     }
@@ -704,8 +702,7 @@ final class CLIPFeatureModel {
             if self.selectedFolderURL != nil {
                 self.refreshIndexDirectory(force: true)
             } else if let provider = load.provider,
-                      let directoryPath = self.settingsModel.values.lastIndexedDirectoryPath
-            {
+                      let directoryPath = self.settingsModel.values.lastIndexedDirectoryPath {
                 await self.restoreCLIPEngine(
                     provider: provider,
                     directory: URL(filePath: directoryPath),

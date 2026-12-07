@@ -79,7 +79,7 @@ struct RAW9SidecarStoreTests {
             "inputPoint0": CIVector(x: 0, y: 0),
             "inputPoint1": CIVector(x: extent.width, y: 0),
             "inputColor0": CIColor(red: 0, green: 0, blue: 0),
-            "inputColor1": CIColor(red: 1, green: 0, blue: 0),
+            "inputColor1": CIColor(red: 1, green: 0, blue: 0)
         ])?.outputImage).cropped(to: extent)
         let output = RAW9Straightening.apply(to: gradient, degrees: angle)
         #expect(output.extent == extent)
@@ -99,7 +99,7 @@ struct RAW9SidecarStoreTests {
 
     @Test(arguments: [
         RAW9Crop(x: -0.1), RAW9Crop(width: 0), RAW9Crop(x: 0.5, width: 0.6),
-        RAW9Crop(height: .infinity), RAW9Crop(aspectRatio: -1),
+        RAW9Crop(height: .infinity), RAW9Crop(aspectRatio: -1)
     ])
     func `rejects invalid crops`(crop: RAW9Crop) async throws {
         let raw = try temporaryRAW()
@@ -180,7 +180,7 @@ struct RAW9SidecarStoreTests {
             kCGImagePropertyExifDictionary: [kCGImagePropertyExifExposureTime: 0.008,
                                              kCGImagePropertyExifDateTimeOriginal: "2026:10:10 12:00:00"],
             kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 59.9,
-                                            kCGImagePropertyGPSLatitudeRef: "N"],
+                                            kCGImagePropertyGPSLatitudeRef: "N"]
         ] as CFDictionary)
         #expect(CGImageDestinationFinalize(writer))
         let destination = raw.deletingLastPathComponent().appendingPathComponent("export")
@@ -245,7 +245,7 @@ struct RAW9SidecarStoreTests {
         RAW9Adjustments(exposure: 5.1),
         RAW9Adjustments(shadowBoost: -0.1), RAW9Adjustments(shadowBoost: 2.1),
         RAW9Adjustments(globalToneMap: 1.1),
-        RAW9Adjustments(shadowBoost: .infinity),
+        RAW9Adjustments(shadowBoost: .infinity)
     ])
     func `rejects invalid tone adjustments`(adjustments: RAW9Adjustments) async throws {
         let raw = try temporaryRAW()

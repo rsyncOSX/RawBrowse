@@ -49,8 +49,7 @@ actor BrowserCloseUpRenderer: CloseUpRendering {
     }
 
     @concurrent private static func makeRender(_ request: CloseUpRequest, plan: BrowserCloseUpRenderPlan,
-                                               loadSource: @Sendable (BrowserCloseUpRenderPlan) async throws -> BrowserCloseUpDecodedImage) async throws -> CloseUpRender
-    {
+                                               loadSource: @Sendable (BrowserCloseUpRenderPlan) async throws -> BrowserCloseUpDecodedImage) async throws -> CloseUpRender {
         let url = request.frame.id
         let access = await CatalogAccess.shared.lease(for: url)
         defer { withExtendedLifetime(access) {} }

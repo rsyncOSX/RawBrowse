@@ -72,8 +72,7 @@ final class ModelDownloadsModel {
 
     @discardableResult
     func beginDownload(_ id: CLIPModelDownloadID, attemptID: UUID = UUID(),
-                       operation: @escaping @MainActor () async -> Void) -> Task<Void, Never>?
-    {
+                       operation: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
         guard !isShuttingDown, clipModelDownloadTasks[id] == nil else { return nil }
         downloadAttempts[id] = attemptID
         clipModelDownloadStates[id] = .downloading(progress: 0)

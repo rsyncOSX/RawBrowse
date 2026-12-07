@@ -36,8 +36,7 @@ nonisolated protocol RawBrowseAIModelLicenceAcceptanceStoring: Sendable {
 }
 
 actor RawBrowseAIModelLicenceAcceptanceFileStore:
-    RawBrowseAIModelLicenceAcceptanceStoring
-{
+    RawBrowseAIModelLicenceAcceptanceStoring {
     private struct Store: Codable, Sendable {
         var acceptances: [RawBrowseAIModelLicenceAcceptance]
     }

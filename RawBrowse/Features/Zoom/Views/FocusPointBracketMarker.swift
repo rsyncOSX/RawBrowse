@@ -19,7 +19,7 @@ struct FocusPointBracketMarker: Shape {
             (CGPoint(x: -1, y: -1), CGVector(dx: 1, dy: 0)), (CGPoint(x: -1, y: -1), CGVector(dx: 0, dy: 1)),
             (CGPoint(x: 1, y: -1), CGVector(dx: -1, dy: 0)), (CGPoint(x: 1, y: -1), CGVector(dx: 0, dy: 1)),
             (CGPoint(x: -1, y: 1), CGVector(dx: 1, dy: 0)), (CGPoint(x: -1, y: 1), CGVector(dx: 0, dy: -1)),
-            (CGPoint(x: 1, y: 1), CGVector(dx: -1, dy: 0)), (CGPoint(x: 1, y: 1), CGVector(dx: 0, dy: -1)),
+            (CGPoint(x: 1, y: 1), CGVector(dx: -1, dy: 0)), (CGPoint(x: 1, y: 1), CGVector(dx: 0, dy: -1))
         ]
 
         for (corner, direction) in arms {

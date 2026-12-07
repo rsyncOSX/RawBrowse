@@ -52,8 +52,7 @@ enum BrowserCloseUpDecodedSource {
     /// Matches the host's straighten-then-crop pipeline. Saved choices stay in
     /// canonical oriented coordinates even when the developed output is cropped.
     nonisolated static func coordinateTransform(adjustments: RAW9Adjustments,
-                                                renderedSize: CGSize) -> CloseUpCoordinateTransform
-    {
+                                                renderedSize: CGSize) -> CloseUpCoordinateTransform {
         let crop = adjustments.crop ?? RAW9Crop()
         let size = CGSize(width: renderedSize.width / crop.width, height: renderedSize.height / crop.height)
         func mapped(_ point: CGPoint) -> CGPoint {
