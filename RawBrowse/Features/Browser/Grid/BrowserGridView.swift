@@ -86,7 +86,7 @@ struct BrowserGridView: View {
                             : "sparkle.magnifyingglass",
                         description: Text(
                             clip.semanticSearchQuery.isEmpty
-                                ? "Choose a folder containing RAW, JPEG, TIFF, or PNG files."
+                                ? "This folder has no RAW, JPEG, TIFF, or PNG files. Open its subfolders with the arrow in the sidebar."
                                 : "Try a different description in the AI Workspace.",
                         ),
                     )

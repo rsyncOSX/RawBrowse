@@ -26,7 +26,7 @@ shared infrastructure supports folder access and image loading.
 ## Features
 
 - Add local folders through the macOS folder picker.
-- Browse nested folders in a sidebar.
+- Browse your home folder and mounted disks in the sidebar, drilling down with the arrows; no folder needs to be opened first. RawBrowse asks once for access to Home and to each disk, as the macOS sandbox requires. Keep frequently used folders under **Favorites** (right-click a folder and choose **Add to Favorites**).
 - Generate in-memory thumbnails for supported RAW files, including Sony ARW and DNG, as well as JPEG, TIFF, and PNG files.
 - Open a zoom overlay with keyboard navigation, pan, and magnification controls.
 - Copy selected original files with **Edit > Copy** or **⌘C**, then paste them into a Finder folder with **⌘V**. Grid view copies all selected files; zoom view copies the displayed file.
@@ -56,8 +56,8 @@ The AI workspace offers CLIP semantic search and Find Similar, plus SAM 3 Subjec
 
 1. Open **RawBrowse > Settings > AI Models**.
 2. Open **Download AI Models**, download DataComp CLIP, and wait for it to report **Installed**. Managed models are used automatically.
-3. Select a folder in the sidebar. Each folder row shows its index status: its own index (green when up to date, amber with a count of new images when an update is due), a check when an index in a folder above covers it, or **No index** on a top-level catalog that nothing covers.
-4. Use the index panel at the bottom of the sidebar. When an index covers the folder, the panel names it and offers **Update Index** or **Rebuild Index** when needed. When nothing covers it, choose **Create Index Here**, or index the whole top-level catalog. **Settings > CLIP Indexes** offers the same actions for every index in the loaded tree. Indexing never starts automatically.
+3. Select a folder in the sidebar. Each folder row shows its index status: its own index (green when up to date, amber with a count of new images when an update is due), a check when an index in a folder above covers it, or **No index** on a favorite that nothing covers.
+4. Use the index panel at the bottom of the sidebar. When an index covers the folder, the panel names it and offers **Update Index** or **Rebuild Index** when needed. When nothing covers it, choose **Create Index Here**, or index the whole favorite it belongs to. **Settings > CLIP Indexes** offers the same actions for every index in the loaded tree. Indexing never starts automatically.
 5. Open **Workspace > AI Workspace** (⌘2), enter a description, and choose **Search Images**.
 6. Inspect results in the image browser. Select an indexed image and choose **Find Similar** in the AI workspace to search by visual similarity.
 

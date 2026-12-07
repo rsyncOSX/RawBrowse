@@ -10,8 +10,21 @@ struct FolderOutlineRow: View {
     @Environment(FileBrowserViewModel.self) private var viewModel
 
     @Environment(CLIPFeatureModel.self) private var clip
-    let folder: BrowserFolderItem
-    let isRootCatalog: Bool
+    let row: SidebarRow
+
+    private var folder: BrowserFolderItem {
+        row.folder
+    }
+
+    /// Top row of a favorite: gets the "No index" badge and Remove.
+    private var isRootCatalog: Bool {
+        row.section == .favorites && row.depth == 0
+    }
+
+    /// Home or a disk the user has not granted access to yet.
+    private var isLocked: Bool {
+        row.location != nil && !catalog.isAccessible(folder.url)
+    }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -31,14 +44,14 @@ struct FolderOutlineRow: View {
             }
             folderLabel
         }
-        .padding(.leading, CGFloat(sidebar.depthByID[folder.id] ?? 0) * 16)
+        .padding(.leading, CGFloat(row.depth) * 16)
         .tag(folder.id)
         .selectionDisabled(!contents.isSidebarSelectionEnabled)
-        .contextMenu { rootCatalogDeleteButton }
+        .contextMenu { contextMenu }
     }
 
     private var shouldShowDisclosure: Bool {
-        !catalog.hasLoadedChildren(for: folder) || !catalog.children(of: folder).isEmpty
+        isLocked || !catalog.hasLoadedChildren(for: folder) || !catalog.children(of: folder).isEmpty
     }
 
     private var folderLabel: some View {
@@ -47,6 +60,13 @@ struct FolderOutlineRow: View {
                 Text(displayName)
                     .lineLimit(1)
                 Spacer()
+                if isLocked {
+                    Image(systemName: "lock")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .help("Click to allow RawBrowse to browse \(displayName)")
+                        .accessibilityLabel("Access not granted")
+                }
                 SidebarIndexBadgeView(badge: indexBadge)
                 if let imageCountText {
                     Text(imageCountText)
@@ -56,14 +76,18 @@ struct FolderOutlineRow: View {
                 }
             }
         } icon: {
-            Image(systemName: folder.supportedFileCount > 0 ? "folder.fill" : "folder")
-                .foregroundStyle(folder.supportedFileCount > 0 ? .blue : .secondary)
+            if let location = row.location {
+                Image(systemName: location.systemImage)
+                    .foregroundStyle(.secondary)
+            } else {
+                Image(systemName: folder.supportedFileCount > 0 ? "folder.fill" : "folder")
+                    .foregroundStyle(folder.supportedFileCount > 0 ? .blue : .secondary)
+            }
         }
     }
 
     private var displayName: String {
-        guard isRootCatalog, !catalog.children(of: folder).isEmpty else { return folder.name }
-        return folder.name
+        row.location?.name ?? folder.name
     }
 
     private var imageCountText: String? {
@@ -86,12 +110,20 @@ struct FolderOutlineRow: View {
     }
 
     @ViewBuilder
-    private var rootCatalogDeleteButton: some View {
-        if isRootCatalog {
-            Button("Delete Catalog from Sidebar", role: .destructive) {
+    private var contextMenu: some View {
+        if isLocked {
+            Button("Allow Access…") {
+                viewModel.requestAccess(to: folder)
+            }
+        } else if isRootCatalog {
+            Button("Remove from Favorites", role: .destructive) {
                 Task {
                     await viewModel.removeRootCatalog(folder)
                 }
+            }
+        } else if row.location == nil, !catalog.isFavorite(folder) {
+            Button("Add to Favorites") {
+                viewModel.addFavorite(folder)
             }
         }
     }

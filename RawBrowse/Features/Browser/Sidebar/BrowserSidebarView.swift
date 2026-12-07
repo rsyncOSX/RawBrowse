@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct BrowserSidebarView: View {
@@ -16,11 +17,25 @@ struct BrowserSidebarView: View {
         @Bindable var browserPresentation = browserPresentation
 
         return List(selection: selectedFolderBinding) {
-            Section("Catalogs") {
-                ForEach(sidebar.visibleSidebarFolders) { folder in
-                    FolderOutlineRow(folder: folder, isRootCatalog: catalog.rootFolders.contains { $0.id == folder.id })
+            if !sidebar.favoriteRows.isEmpty {
+                Section("Favorites") {
+                    ForEach(sidebar.favoriteRows) { row in
+                        FolderOutlineRow(row: row)
+                    }
                 }
             }
+            Section("Locations") {
+                ForEach(sidebar.locationRows) { row in
+                    FolderOutlineRow(row: row)
+                }
+            }
+        }
+        .task { catalog.refreshLocations() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
+            catalog.refreshLocations()
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in
+            catalog.refreshLocations()
         }
         .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         .focused($isFocused)
@@ -49,15 +64,6 @@ struct BrowserSidebarView: View {
                 break
             }
         }
-        .overlay {
-            if catalog.rootFolders.isEmpty {
-                ContentUnavailableView(
-                    "No Folders",
-                    systemImage: "folder",
-                    description: Text("Please add a folder."),
-                )
-            }
-        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 Divider()
@@ -67,17 +73,17 @@ struct BrowserSidebarView: View {
             }
         }
         .confirmationDialog(
-            "Clear remembered catalogs?",
+            "Forget favorites and folder access?",
             isPresented: $browserPresentation.isShowingClearCatalogConfirmation,
         ) {
-            Button("Clear Catalogs", role: .destructive) {
+            Button("Forget", role: .destructive) {
                 Task {
                     await viewModel.clearRememberedCatalogs()
                 }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes saved catalog entries from the sidebar. It does not delete any files.")
+            Text("This removes your favorites and the access you granted to Home and disks. RawBrowse asks again the next time you open them. No files are deleted.")
         }
     }
 
@@ -87,11 +93,11 @@ struct BrowserSidebarView: View {
             Button(role: .destructive) {
                 browserPresentation.isShowingClearCatalogConfirmation = true
             } label: {
-                Label("Clear Remembered Catalogs", systemImage: "trash")
+                Label("Forget Favorites and Folder Access", systemImage: "trash")
                     .labelStyle(.iconOnly)
             }
             .disabled(catalog.rootFolders.isEmpty)
-            .help("Clear remembered catalogs")
+            .help("Forget favorites and folder access")
             .buttonStyle(.borderless)
         }
         .padding(10)
@@ -200,7 +206,7 @@ private struct SidebarIndexPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             indexButton("Create Index Here", directory: folder, prominent: true)
-            if let root = clip.selectedRootURL, root != folder {
+            if let root = clip.suggestedIndexRootURL, root != folder {
                 indexButton("Index \(root.lastPathComponent)", directory: root, prominent: false)
             }
         }

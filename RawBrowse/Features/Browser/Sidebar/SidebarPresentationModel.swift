@@ -1,11 +1,36 @@
 import Foundation
 import Observation
 
+/// One visible line in the sidebar. A folder can appear twice, under
+/// Favorites and inside a location, so rows are identified per section.
+struct SidebarRow: Identifiable, Equatable {
+    enum Section: Equatable {
+        case favorites
+        case locations
+    }
+
+    let section: Section
+    let folder: BrowserFolderItem
+    let depth: Int
+    /// Set on the top row of a location (Home or a disk).
+    let location: SidebarLocation?
+
+    var id: String {
+        "\(section):\(folder.id.path)"
+    }
+}
+
 @Observable @MainActor
 final class SidebarPresentationModel {
     let catalog: CatalogStore
+    private(set) var favoriteRows: [SidebarRow] = []
+    private(set) var locationRows: [SidebarRow] = []
+    /// Folders in display order, for keyboard navigation.
     private(set) var visibleSidebarFolders: [BrowserFolderItem] = []
+    /// Depth of a folder's first visible row.
     private(set) var depthByID: [BrowserFolderItem.ID: Int] = [:]
+    /// Called when a locked location is opened; the owner asks for access.
+    @ObservationIgnored var accessRequired: (@MainActor (BrowserFolderItem) -> Void)?
     var expandedFolderIDs: Set<BrowserFolderItem.ID> = [] {
         didSet { rebuildVisibleFolders() }
     }
@@ -15,7 +40,8 @@ final class SidebarPresentationModel {
     }
 
     func hierarchyDidChange() {
-        let known = Set(catalog.rootFolders.map(\.id) + catalog.folderChildren.values.flatMap { $0.map(\.id) })
+        let known = Set(catalog.rootFolders.map(\.id) + catalog.locations.map(\.url)
+            + catalog.folderChildren.values.flatMap { $0.map(\.id) })
         let expanded = expandedFolderIDs.intersection(known)
         if expanded != expandedFolderIDs {
             expandedFolderIDs = expanded
@@ -29,7 +55,9 @@ final class SidebarPresentationModel {
     }
 
     func setFolder(_ folder: BrowserFolderItem, expanded: Bool) {
-        if expanded {
+        if expanded, catalog.location(for: folder) != nil, !catalog.isAccessible(folder.url) {
+            accessRequired?(folder)
+        } else if expanded {
             expandedFolderIDs.insert(folder.id)
             catalog.loadChildrenIfNeeded(for: folder)
         } else {
@@ -38,18 +66,30 @@ final class SidebarPresentationModel {
     }
 
     private func rebuildVisibleFolders() {
-        var folders: [BrowserFolderItem] = []
-        var depths: [BrowserFolderItem.ID: Int] = [:]
-
-        func appendVisibleFolder(_ folder: BrowserFolderItem, depth: Int) {
-            depths[folder.id] = depth
-            folders.append(folder)
-            guard isFolderExpanded(folder) else { return }
-            catalog.children(of: folder).forEach { appendVisibleFolder($0, depth: depth + 1) }
+        func rows(
+            for folder: BrowserFolderItem,
+            in section: SidebarRow.Section,
+            location: SidebarLocation? = nil,
+            depth: Int = 0,
+        ) -> [SidebarRow] {
+            var result = [SidebarRow(section: section, folder: folder, depth: depth, location: location)]
+            guard isFolderExpanded(folder) else { return result }
+            for child in catalog.children(of: folder) {
+                result += rows(for: child, in: section, depth: depth + 1)
+            }
+            return result
         }
 
-        catalog.rootFolders.forEach { appendVisibleFolder($0, depth: 0) }
-        visibleSidebarFolders = folders
+        favoriteRows = catalog.favoriteFolders.flatMap { rows(for: $0, in: .favorites) }
+        locationRows = catalog.locations.flatMap {
+            rows(for: catalog.folder(for: $0), in: .locations, location: $0)
+        }
+        let all = favoriteRows + locationRows
+        var depths: [BrowserFolderItem.ID: Int] = [:]
+        for row in all where depths[row.folder.id] == nil {
+            depths[row.folder.id] = row.depth
+        }
+        visibleSidebarFolders = all.map(\.folder)
         depthByID = depths
     }
 

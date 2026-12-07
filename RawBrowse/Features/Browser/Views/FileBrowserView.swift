@@ -3,7 +3,6 @@ import PhotoEvidenceUI
 
 struct FileBrowserView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(BrowserPresentationState.self) private var browserPresentation
 
     @Environment(CatalogStore.self) private var catalog
 
@@ -43,7 +42,6 @@ struct FileBrowserView: View {
     }
 
     private var browserWorkspace: some View {
-        @Bindable var browserPresentation = browserPresentation
         return ZStack {
             NavigationSplitView {
                 BrowserSidebarView()
@@ -75,10 +73,6 @@ struct FileBrowserView: View {
                 transaction.disablesAnimations = true
             }
         }
-        .fileImporter(isPresented: $browserPresentation.isShowingFolderPicker, allowedContentTypes: [.folder]) { result in
-            guard let url = try? result.get() else { return }
-            viewModel.addRootFolder(url)
-        }
         .alert("Saved Folders", isPresented: Binding(
             get: { catalog.catalogError != nil },
             set: {
@@ -103,15 +97,6 @@ struct FileBrowserView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            Button {
-                browserPresentation.isShowingFolderPicker = true
-            } label: {
-                Label("Add Folder", systemImage: "folder.badge.plus")
-            }
-            .help("Add a folder to the sidebar")
-        }
-
         ToolbarItemGroup {
             Button("Exports (\(exports.outstandingCount))", systemImage: exports.failures.isEmpty ? "square.and.arrow.up" : "exclamationmark.triangle") {
                 isExportQueuePresented = true
@@ -179,7 +164,6 @@ private struct RAW9SaveFailuresView: View {
 
 private struct FolderAccessFailureView: View {
     @Environment(FileBrowserViewModel.self) private var viewModel
-    @Environment(BrowserPresentationState.self) private var presentation
 
     var body: some View {
         if let failure = viewModel.folderAccessFailure {
@@ -188,9 +172,9 @@ private struct FolderAccessFailureView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Button("Retry") { viewModel.retryFolderAccess() }
-                    Button("Add Folder Again") {
+                    Button("Grant Access Again…") {
                         viewModel.dismissFolderAccessFailure()
-                        presentation.isShowingFolderPicker = true
+                        viewModel.requestAccess(to: failure.folder)
                     }
                     Button("Dismiss") { viewModel.dismissFolderAccessFailure() }
                 }

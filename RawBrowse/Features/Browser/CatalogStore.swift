@@ -24,7 +24,22 @@ final class CatalogStore {
     @ObservationIgnored private var catalogSaveTask: Task<Void, Never>?
     @ObservationIgnored private var folderTasks: [BrowserFolderItem.ID: Task<Void, Never>] = [:]
     @ObservationIgnored private var rootDiscoveryTasks: [BrowserFolderItem.ID: LatestTaskRunner] = [:]
-    @ObservationIgnored private var rememberedCatalogs: [URL: RememberedCatalog] = [:]
+    @ObservationIgnored private var rememberedCatalogs: [URL: RememberedCatalog] = [:] {
+        didSet {
+            let grants = Set(rememberedCatalogs.filter(\.value.isGrant).keys)
+            if grants != grantURLs {
+                grantURLs = grants
+                hierarchyDidChange()
+            }
+        }
+    }
+    /// Roots remembered only to unlock a sidebar location; not Favorites.
+    private(set) var grantURLs: Set<URL> = []
+    /// Home and mounted disks, shown under Locations.
+    private(set) var locations: [SidebarLocation] = [] {
+        didSet { hierarchyDidChange() }
+    }
+    @ObservationIgnored private let listLocations: @MainActor () -> [SidebarLocation]
     @ObservationIgnored private var removedCatalogURLs: Set<URL> = []
 
     @ObservationIgnored private var foldersByID: [BrowserFolderItem.ID: BrowserFolderItem] = [:]
@@ -51,7 +66,9 @@ final class CatalogStore {
         closeAccess: @escaping @MainActor (URL) -> Void = { CatalogAccess.shared.close($0) },
         lease: @escaping @MainActor (URL) -> CatalogAccessLease? = { CatalogAccess.shared.lease(for: $0) },
         discoverFolders: @escaping @MainActor (URL) async -> [BrowserFolderItem] = { await BrowserImageLoader.shared.discoverFolders(at: $0) },
+        locations: @escaping @MainActor () -> [SidebarLocation] = { SidebarLocation.current() },
     ) {
+        listLocations = locations
         resolveCatalog = resolve
         makeCatalog = remember
         loadCatalogs = load
@@ -75,6 +92,9 @@ final class CatalogStore {
 
     private func hierarchyDidChange() {
         foldersByID = Dictionary(rootFolders.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        for location in locations where foldersByID[location.url] == nil {
+            foldersByID[location.url] = BrowserFolderItem(url: location.url)
+        }
         for children in folderChildren.values {
             for folder in children {
                 foldersByID[folder.id] = folder
@@ -85,6 +105,54 @@ final class CatalogStore {
             indexedFolderURLs = indexed
         }
         hierarchyChanged?()
+    }
+
+    /// Remembered folders the user added, shown under Favorites.
+    var favoriteFolders: [BrowserFolderItem] {
+        rootFolders.filter { !grantURLs.contains($0.url.standardizedFileURL) }
+    }
+
+    func isFavorite(_ folder: BrowserFolderItem) -> Bool {
+        let url = folder.url.standardizedFileURL
+        return rootFolders.contains { $0.url.standardizedFileURL == url } && !grantURLs.contains(url)
+    }
+
+    /// The folder shown for a location: its granted root when access exists.
+    func folder(for location: SidebarLocation) -> BrowserFolderItem {
+        foldersByID[location.url] ?? BrowserFolderItem(url: location.url)
+    }
+
+    func location(for folder: BrowserFolderItem) -> SidebarLocation? {
+        let url = folder.url.standardizedFileURL
+        return locations.first { $0.url == url }
+    }
+
+    /// Whether a remembered grant covers `url`, so it can be listed.
+    func isAccessible(_ url: URL) -> Bool {
+        let url = url.standardizedFileURL
+        return rootFolders.contains { url.isEqualOrDescendant(of: $0.url.standardizedFileURL) }
+    }
+
+    /// Re-reads Home and the mounted disks, for example after a disk mounts.
+    func refreshLocations() {
+        let current = listLocations()
+        if current != locations {
+            locations = current
+        }
+        let accessible = current.compactMap { location in
+            rootFolders.first { $0.url.standardizedFileURL == location.url }
+        }
+        Task { await loadChildren(for: accessible) }
+    }
+
+    /// Outermost favorite containing `folderURL`: the suggested folder to
+    /// index when nothing covers it. Location grants such as Home are skipped.
+    func favoriteRootURL(containing folderURL: URL) -> URL? {
+        let url = folderURL.standardizedFileURL
+        return favoriteFolders
+            .map(\.url.standardizedFileURL)
+            .filter { url.isEqualOrDescendant(of: $0) }
+            .min { $0.pathComponents.count < $1.pathComponents.count }
     }
 
     /// Outermost remembered catalog containing `folderURL`. An index in an outer
@@ -182,7 +250,9 @@ final class CatalogStore {
 
     func setLoadedChildren(_ children: [BrowserFolderItem], for folder: BrowserFolderItem) {
         folderChildren[folder.id] = children
-        if rootFolders.contains(where: { $0.id == folder.id }), !children.isEmpty {
+        // Favorites open on discovery; Home and disks stay as the user left them.
+        if rootFolders.contains(where: { $0.id == folder.id }),
+           !grantURLs.contains(folder.url.standardizedFileURL), !children.isEmpty {
             rootChildrenDiscovered?(folder)
         }
     }
@@ -239,11 +309,14 @@ final class CatalogStore {
             } ?? folderURL
     }
 
-    private func rememberCatalog(at url: URL) {
-        guard let catalog = makeCatalog(url) else {
+    private func rememberCatalog(at url: URL, asLocationGrant: Bool) {
+        guard var catalog = makeCatalog(url) else {
             catalogError = "Could not remember access to \(url.lastPathComponent). Please add the folder again."
             return
         }
+        // A favorite that is also a location stays a favorite.
+        let wasFavorite = rememberedCatalogs[url.standardizedFileURL].map { !$0.isGrant } ?? false
+        catalog.isLocationGrant = asLocationGrant && !wasFavorite ? true : nil
         removedCatalogURLs.remove(url.standardizedFileURL)
         rememberedCatalogs[url.standardizedFileURL] = catalog
         enqueueCatalogSave()
@@ -349,7 +422,8 @@ final class CatalogStore {
             loadedCatalogs.removeValue(forKey: URL(filePath: catalog.path).standardizedFileURL)
             loadedCatalogs[standardizedURL] = catalog
             if resolution.isStale || catalog.path != standardizedURL.path {
-                if let renewed = makeCatalog(standardizedURL) {
+                if var renewed = makeCatalog(standardizedURL) {
+                    renewed.isLocationGrant = catalog.isLocationGrant
                     loadedCatalogs[standardizedURL] = renewed
                     renewedBookmarks = true
                 } else {
@@ -386,7 +460,7 @@ final class CatalogStore {
         await loadChildren(for: rootFolders)
     }
 
-    func addRootFolder(_ url: URL) -> BrowserFolderItem? {
+    func addRootFolder(_ url: URL, asLocationGrant: Bool = false) -> BrowserFolderItem? {
         let standardizedURL = url.standardizedFileURL
         guard startSecurityScopedAccess(for: standardizedURL) else { return nil }
         let folder = BrowserFolderItem(url: standardizedURL)
@@ -408,7 +482,7 @@ final class CatalogStore {
                 await loadChildren(for: [discoveredFolder])
             }
         }
-        rememberCatalog(at: standardizedURL)
+        rememberCatalog(at: standardizedURL, asLocationGrant: asLocationGrant)
         return folder
     }
 }

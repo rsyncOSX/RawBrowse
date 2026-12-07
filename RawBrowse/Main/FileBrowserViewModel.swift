@@ -6,7 +6,7 @@ struct FolderAccessFailure {
     let folder: BrowserFolderItem
     let operation: Operation
     var message: String {
-        "Could not access \(folder.url.path). Reconnect the drive or add the folder again to renew access."
+        "Could not access \(folder.url.path). Reconnect the drive, or grant access again to renew it."
     }
 }
 
@@ -28,6 +28,11 @@ final class FileBrowserViewModel {
     let browserPresentation = BrowserPresentationState()
     @ObservationIgnored private let refreshRunner = LatestTaskRunner()
     @ObservationIgnored private var workspaceTask: Task<Void, Never>?
+    /// Asks the user to allow a folder; returns the folder they allowed.
+    @ObservationIgnored var requestFolderAccess: @MainActor (URL, String) async -> URL? = {
+        await FolderAccessPanel.request($0, name: $1)
+    }
+    @ObservationIgnored private var accessRequestTask: Task<Void, Never>?
 
     init(
         settings: SettingsModel = SettingsModel(),
@@ -60,6 +65,9 @@ final class FileBrowserViewModel {
             guard let self else { return }
             self.sidebar.hierarchyDidChange()
             self.clip.catalogURLs = self.catalog.rootFolders.map { $0.url.standardizedFileURL }
+        }
+        sidebar.accessRequired = { [weak self] folder in
+            self?.requestAccess(to: folder)
         }
         catalog.rootChildrenDiscovered = { [weak sidebar] folder in
             sidebar?.expandedFolderIDs.insert(folder.id)
@@ -172,10 +180,49 @@ final class FileBrowserViewModel {
         selectFolder(folder)
     }
 
+    /// Asks once for access to a locked folder (Home, a disk, or one whose
+    /// access was lost), then opens it. One request runs at a time.
+    @discardableResult
+    func requestAccess(to folder: BrowserFolderItem) -> Task<Void, Never>? {
+        guard !isShuttingDown, accessRequestTask == nil else { return nil }
+        let name = catalog.location(for: folder)?.name ?? folder.name
+        let task = Task { [self] in
+            defer { accessRequestTask = nil }
+            guard let allowed = await requestFolderAccess(folder.url, name), !isShuttingDown else { return }
+            let target = folder.url.standardizedFileURL
+            // Allowing the folder itself or a folder above it unlocks it. Any
+            // other folder the user picked is kept as a favorite instead.
+            let unlocks = target.isEqualOrDescendant(of: allowed)
+            guard let root = catalog.addRootFolder(allowed, asLocationGrant: unlocks && catalog.location(for: folder) != nil)
+            else {
+                folderAccessFailure = FolderAccessFailure(folder: BrowserFolderItem(url: allowed), operation: .addRoot)
+                return
+            }
+            folderAccessFailure = nil
+            clip.catalogURLs = catalog.rootFolders.map { $0.url.standardizedFileURL }
+            let opened = unlocks ? (catalog.folder(for: folder.id) ?? folder) : root
+            sidebar.setFolder(opened, expanded: true)
+            selectFolder(opened)
+        }
+        accessRequestTask = task
+        return task
+    }
+
+    /// Remembers an accessible folder under Favorites.
+    func addFavorite(_ folder: BrowserFolderItem) {
+        guard !isShuttingDown, catalog.isAccessible(folder.url) else { return }
+        _ = catalog.addRootFolder(folder.url)
+        clip.catalogURLs = catalog.rootFolders.map { $0.url.standardizedFileURL }
+    }
+
     @discardableResult
     func selectFolder(_ folder: BrowserFolderItem) -> Bool {
-        guard !isShuttingDown, contents.isSidebarSelectionEnabled,
-              admitFolderAccess(folder, operation: .select) else { return false }
+        guard !isShuttingDown, contents.isSidebarSelectionEnabled else { return false }
+        if catalog.location(for: folder) != nil, !catalog.isAccessible(folder.url) {
+            requestAccess(to: folder)
+            return false
+        }
+        guard admitFolderAccess(folder, operation: .select) else { return false }
         refreshRunner.cancel()
         deepReview.deepAIReviewController.cancel()
         zoom.closeZoom()
@@ -183,7 +230,8 @@ final class FileBrowserViewModel {
         selection.clear()
         clip.clearSemanticSearchResults()
         contents.scan(folder, access: catalog.lease(for: folder.url))
-        clip.selectFolder(folder.url, root: catalog.outermostRootURL(containing: folder.url))
+        clip.selectFolder(folder.url, root: catalog.outermostRootURL(containing: folder.url),
+                          indexRoot: catalog.favoriteRootURL(containing: folder.url))
         return true
     }
 
@@ -287,7 +335,14 @@ final class FileBrowserViewModel {
         if folderAccessFailure?.folder.url.standardizedFileURL.isEqualOrDescendant(of: url) == true {
             folderAccessFailure = nil
         }
-        if contents.selectedFolder?.url.standardizedFileURL.isEqualOrDescendant(of: url) == true {
+        // A folder still reachable through Home or another root stays open.
+        let stillReachable = contents.selectedFolder.map { selected in
+            catalog.rootFolders.contains { root in
+                let rootURL = root.url.standardizedFileURL
+                return rootURL != url && selected.url.standardizedFileURL.isEqualOrDescendant(of: rootURL)
+            }
+        } ?? false
+        if !stillReachable, contents.selectedFolder?.url.standardizedFileURL.isEqualOrDescendant(of: url) == true {
             refreshRunner.cancel()
             zoom.closeZoom()
             contents.clear()

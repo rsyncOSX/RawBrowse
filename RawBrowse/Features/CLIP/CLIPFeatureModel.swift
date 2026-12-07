@@ -40,8 +40,12 @@ final class CLIPFeatureModel {
     private(set) var indexDirectoryURL: URL?
     /// Folder shown in the browser.
     private(set) var selectedFolderURL: URL?
-    /// Top-level catalog containing the selected folder.
+    /// Outermost granted folder containing the selected folder; the search for
+    /// a covering index stops here.
     private(set) var selectedRootURL: URL?
+    /// Folder suggested for a new index when nothing covers the selection: its
+    /// outermost favorite, or the folder itself inside Home or a disk.
+    private(set) var suggestedIndexRootURL: URL?
     /// Validated index status per index directory, for sidebar rows.
     private(set) var indexStatuses: [URL: CLIPIndexStatus] = [:]
     /// Whether a folder holds its own index. Replaceable in tests.
@@ -116,9 +120,9 @@ final class CLIPFeatureModel {
     }
 
     /// Folder that "Index" acts on: the index covering the selected folder, or
-    /// its top-level catalog when nothing covers it.
+    /// the suggested folder when nothing covers it.
     var defaultIndexingDirectoryURL: URL? {
-        indexDirectoryURL ?? selectedRootURL
+        indexDirectoryURL ?? suggestedIndexRootURL
     }
 
     /// Validated status of the index stored in `directory`, if checked.
@@ -152,9 +156,10 @@ final class CLIPFeatureModel {
 
     /// Selects the browsed folder and the top-level catalog containing it, then
     /// switches search to the index that covers the folder.
-    func selectFolder(_ folder: URL?, root: URL?) {
+    func selectFolder(_ folder: URL?, root: URL?, indexRoot: URL? = nil) {
         selectedFolderURL = folder?.standardizedFileURL
         selectedRootURL = folder == nil ? nil : (root ?? folder)?.standardizedFileURL
+        suggestedIndexRootURL = folder == nil ? nil : (indexRoot ?? folder)?.standardizedFileURL
         guard selectedFolderURL != nil else {
             indexDirectoryURL = nil
             resetCLIPIndexSelection()
