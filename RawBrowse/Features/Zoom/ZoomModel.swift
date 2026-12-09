@@ -1,4 +1,3 @@
-import AppKit
 import CoreGraphics
 import Foundation
 import Observation
@@ -196,20 +195,19 @@ final class ZoomModel {
                         let started = ContinuousClock.now
                         let preview = try await renderRAWPreview(selectedFile.url, raw9.raw9Adjustments,
                                                                  renderedBitDepth, renderedDimension)
-                        let displayImage = await Self.displayReady(preview.image)
-                        loadedImage = displayImage
+                        loadedImage = preview.image
                         loadedRAWIsReduced = preview.isReduced
                         loadedRAWRenderSeconds = Self.seconds(started.duration(to: .now))
                         remember(RenderedRAWPreview(url: selectedFile.url, adjustments: raw9.raw9Adjustments,
                                                     bitDepth: renderedBitDepth, maximumDimension: renderedDimension,
-                                                    image: displayImage, isReduced: preview.isReduced,
+                                                    image: preview.image, isReduced: preview.isReduced,
                                                     seconds: loadedRAWRenderSeconds), unedited: false)
                     } else {
-                        loadedImage = try await Self.displayReady(imageLoader.developedPreview(for: selectedFile.url))
+                        loadedImage = try await imageLoader.developedPreview(for: selectedFile.url)
                     }
                 } else {
                     await imageLoader.apply(settings: cacheSettings)
-                    loadedImage = await Self.displayReady(imageLoader.previewImage(for: selectedFile.url))
+                    loadedImage = await imageLoader.previewImage(for: selectedFile.url)
                 }
                 guard !Task.isCancelled else { return }
                 zoomImage = loadedImage
@@ -288,13 +286,12 @@ final class ZoomModel {
             do {
                 let started = ContinuousClock.now
                 let preview = try await renderRAWPreview(url, adjustments, bitDepth, maximumDimension)
-                let seconds = Self.seconds(started.duration(to: .now))
-                let displayImage = await Self.displayReady(preview.image)
                 guard !Task.isCancelled, file?.url == url, useDevelopedRAW else { return }
+                let seconds = Self.seconds(started.duration(to: .now))
                 remember(RenderedRAWPreview(url: url, adjustments: adjustments, bitDepth: bitDepth,
-                                            maximumDimension: maximumDimension, image: displayImage,
+                                            maximumDimension: maximumDimension, image: preview.image,
                                             isReduced: preview.isReduced, seconds: seconds), unedited: unedited)
-                zoomImage = displayImage
+                zoomImage = preview.image
                 displayedRAWIsReduced = preview.isReduced
                 displayedRAWRenderSeconds = seconds
                 zoomImageError = nil
@@ -312,18 +309,6 @@ final class ZoomModel {
             return
         }
         comparisonRenders[unedited] = preview
-    }
-
-    /// Decodes and color-converts an image for the main screen off the main
-    /// thread; see DisplayReadyImage.
-    private static func displayReady(_ image: CGImage) async -> CGImage {
-        let colorSpace = NSScreen.main?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
-        return await DisplayReadyImage.prepare(image, colorSpace: colorSpace)
-    }
-
-    private static func displayReady(_ image: CGImage?) async -> CGImage? {
-        guard let image else { return nil }
-        return await displayReady(image)
     }
 
     private static func seconds(_ duration: Duration) -> Double {
