@@ -104,94 +104,97 @@ struct BrowserZoomOverlayView: View {
                 .ignoresSafeArea()
 
             GeometryReader { geometry in
-                if let image = zoom.zoomImage {
-                    ZStack {
-                        Image(decorative: image, scale: 1.0, orientation: .up)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: geometry.size.width, height: geometry.size.height)
-
-                        if !isImageOnlyPreview, showSubjectOutline, !zoom.useDevelopedRAW || (raw9.raw9Adjustments.crop == nil && (raw9.raw9Adjustments.straightenAngle ?? 0) == 0), let subjectOutline {
-                            Image(decorative: subjectOutline, scale: 1, orientation: .up)
+                // Pan, zoom and RAW crop changes rebuild only the image layer.
+                ObservationScope {
+                    if let image = zoom.zoomImage {
+                        ZStack {
+                            Image(decorative: image, scale: 1.0, orientation: .up)
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: geometry.size.width, height: geometry.size.height)
-                                .colorMultiply(.orange)
-                                .blendMode(.screen)
-                                .opacity(0.95)
-                                .allowsHitTesting(false)
-                                .transition(.opacity)
-                        }
 
-                        if !isImageOnlyPreview, zoomPresentation.isZoomFocusPointVisible,
-                           let focusPoint = normalizedFocusPoint {
-                            FocusPointMarker(
-                                normalizedFocusPoint: focusPoint,
+                            if !isImageOnlyPreview, showSubjectOutline, !zoom.useDevelopedRAW || (raw9.raw9Adjustments.crop == nil && (raw9.raw9Adjustments.straightenAngle ?? 0) == 0), let subjectOutline {
+                                Image(decorative: subjectOutline, scale: 1, orientation: .up)
+                                    .resizable()
+                                    .scaledToFit()
+                                    .frame(width: geometry.size.width, height: geometry.size.height)
+                                    .colorMultiply(.orange)
+                                    .blendMode(.screen)
+                                    .opacity(0.95)
+                                    .allowsHitTesting(false)
+                                    .transition(.opacity)
+                            }
+
+                            if !isImageOnlyPreview, zoomPresentation.isZoomFocusPointVisible,
+                               let focusPoint = normalizedFocusPoint {
+                                FocusPointMarker(
+                                    normalizedFocusPoint: focusPoint,
+                                    imageSize: CGSize(width: image.width, height: image.height),
+                                    containerSize: geometry.size,
+                                )
+                            }
+                        }
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .scaleEffect(zoomPresentation.zoomScale)
+                        .offset(zoomPresentation.zoomOffset)
+                        .onContinuousHover { phase in
+                            switch phase {
+                            case .active:
+                                (isPickingWhiteBalance ? Self.whiteBalanceCursor : NSCursor.arrow).set()
+
+                            case .ended:
+                                NSCursor.arrow.set()
+                            }
+                        }
+                        .gesture(zoomPanGesture)
+                        .simultaneousGesture(SpatialTapGesture().onEnded { tap in
+                            guard isPickingWhiteBalance else { return }
+                            pickWhiteBalance(at: tap.location, image: image, containerSize: geometry.size)
+                        })
+                        .onAppear {
+                            viewportSize = geometry.size
+                            applyPendingInitialZoomIfNeeded(
                                 imageSize: CGSize(width: image.width, height: image.height),
-                                containerSize: geometry.size,
+                                viewportSize: geometry.size,
                             )
                         }
-                    }
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .scaleEffect(zoomPresentation.zoomScale)
-                    .offset(zoomPresentation.zoomOffset)
-                    .onContinuousHover { phase in
-                        switch phase {
-                        case .active:
-                            (isPickingWhiteBalance ? Self.whiteBalanceCursor : NSCursor.arrow).set()
-
-                        case .ended:
-                            NSCursor.arrow.set()
+                        .onChange(of: geometry.size) { _, size in
+                            viewportSize = size
+                            applyPendingInitialZoomIfNeeded(
+                                imageSize: CGSize(width: image.width, height: image.height),
+                                viewportSize: size,
+                            )
                         }
-                    }
-                    .gesture(zoomPanGesture)
-                    .simultaneousGesture(SpatialTapGesture().onEnded { tap in
-                        guard isPickingWhiteBalance else { return }
-                        pickWhiteBalance(at: tap.location, image: image, containerSize: geometry.size)
-                    })
-                    .onAppear {
-                        viewportSize = geometry.size
-                        applyPendingInitialZoomIfNeeded(
-                            imageSize: CGSize(width: image.width, height: image.height),
-                            viewportSize: geometry.size,
-                        )
-                    }
-                    .onChange(of: geometry.size) { _, size in
-                        viewportSize = size
-                        applyPendingInitialZoomIfNeeded(
-                            imageSize: CGSize(width: image.width, height: image.height),
-                            viewportSize: size,
-                        )
-                    }
-                    .onChange(of: zoom.zoomImage?.hashValue) { _, _ in
-                        applyPendingInitialZoomIfNeeded(
-                            imageSize: CGSize(width: image.width, height: image.height),
-                            viewportSize: geometry.size,
-                        )
-                    }
-                    .onChange(of: zoom.zoomExifInfo?.focusPoint) { _, _ in
-                        applyPendingInitialZoomIfNeeded(
-                            imageSize: CGSize(width: image.width, height: image.height),
-                            viewportSize: geometry.size,
-                        )
-                    }
-                    .onTapGesture(count: 2) {
-                        guard !isPickingWhiteBalance else { return }
-                        withAnimation(.spring()) {
-                            zoomPresentation.zoomScale > 1.0 ? resetToFit() : zoomToTwoX()
+                        .onChange(of: zoom.zoomImage?.hashValue) { _, _ in
+                            applyPendingInitialZoomIfNeeded(
+                                imageSize: CGSize(width: image.width, height: image.height),
+                                viewportSize: geometry.size,
+                            )
                         }
-                    }
-                } else {
-                    HStack(spacing: 10) {
-                        if zoom.zoomImageError == nil {
-                            ProgressView().controlSize(.large)
+                        .onChange(of: zoom.zoomExifInfo?.focusPoint) { _, _ in
+                            applyPendingInitialZoomIfNeeded(
+                                imageSize: CGSize(width: image.width, height: image.height),
+                                viewportSize: geometry.size,
+                            )
                         }
-                        Text(zoom.zoomImageError ?? "Loading image...")
-                            .font(.title3)
+                        .onTapGesture(count: 2) {
+                            guard !isPickingWhiteBalance else { return }
+                            withAnimation(.spring()) {
+                                zoomPresentation.zoomScale > 1.0 ? resetToFit() : zoomToTwoX()
+                            }
+                        }
+                    } else {
+                        HStack(spacing: 10) {
+                            if zoom.zoomImageError == nil {
+                                ProgressView().controlSize(.large)
+                            }
+                            Text(zoom.zoomImageError ?? "Loading image...")
+                                .font(.title3)
+                        }
+                        .padding(18)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .padding(18)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
@@ -199,60 +202,61 @@ struct BrowserZoomOverlayView: View {
                 updateRAWPreviewViewport()
             }
             .onChange(of: displayScale) { updateRAWPreviewViewport() }
-            .onChange(of: zoomPresentation.zoomScale) { updateRAWPreviewViewport() }
 
             VStack {
-                ZStack(alignment: .top) {
-                    if !isImageOnlyPreview, zoom.displayedRAWIsReduced != nil || zoom.isApplyingRAW9 {
-                        RAWDecodeBadgeView(
-                            isReduced: zoom.displayedRAWIsReduced ?? true,
-                            renderSeconds: zoom.displayedRAWRenderSeconds,
-                            isPreparing: zoom.isApplyingRAW9,
-                            isPreparingPreview: zoom.rawPreviewMaximumDimension != nil,
-                        )
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    if zoomPresentation.isZoomMetadataVisible {
-                        ZoomMetadataPanel(
-                            fileName: selection.selectedFile?.name,
-                            exifInfo: zoom.zoomExifInfo,
-                            xmpRating: zoom.zoomXMPRating,
-                            image: zoom.zoomImage,
-                            isCollapsed: $zoomPresentation.isZoomMetadataCollapsed,
-                        )
-                        .padding(.top, (zoom.displayedRAWIsReduced == nil && !zoom.isApplyingRAW9) || isImageOnlyPreview ? 0 : 34)
-                        .offset(zoomPresentation.zoomMetadataOffset)
-                        .gesture(metadataDragGesture)
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                    }
-
-                    HStack(spacing: 12) {
-                        Button {
-                            viewModel.navigateSelection(by: -1)
-                        } label: {
-                            Image(systemName: "chevron.left.circle")
+                ObservationScope {
+                    ZStack(alignment: .top) {
+                        if !isImageOnlyPreview, zoom.displayedRAWIsReduced != nil || zoom.isApplyingRAW9 {
+                            RAWDecodeBadgeView(
+                                isReduced: zoom.displayedRAWIsReduced ?? true,
+                                renderSeconds: zoom.displayedRAWRenderSeconds,
+                                isPreparing: zoom.isApplyingRAW9,
+                                isPreparingPreview: zoom.rawPreviewMaximumDimension != nil,
+                            )
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .help("Previous image")
-
-                        Button {
-                            viewModel.navigateSelection(by: 1)
-                        } label: {
-                            Image(systemName: "chevron.right.circle")
+                        if zoomPresentation.isZoomMetadataVisible {
+                            ZoomMetadataPanel(
+                                fileName: selection.selectedFile?.name,
+                                exifInfo: zoom.zoomExifInfo,
+                                xmpRating: zoom.zoomXMPRating,
+                                image: zoom.zoomImage,
+                                isCollapsed: $zoomPresentation.isZoomMetadataCollapsed,
+                            )
+                            .padding(.top, (zoom.displayedRAWIsReduced == nil && !zoom.isApplyingRAW9) || isImageOnlyPreview ? 0 : 34)
+                            .offset(zoomPresentation.zoomMetadataOffset)
+                            .gesture(metadataDragGesture)
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
-                        .help("Next image")
 
-                        Button {
-                            close()
-                        } label: {
-                            Image(systemName: "xmark.circle")
+                        HStack(spacing: 12) {
+                            Button {
+                                viewModel.navigateSelection(by: -1)
+                            } label: {
+                                Image(systemName: "chevron.left.circle")
+                            }
+                            .help("Previous image")
+
+                            Button {
+                                viewModel.navigateSelection(by: 1)
+                            } label: {
+                                Image(systemName: "chevron.right.circle")
+                            }
+                            .help("Next image")
+
+                            Button {
+                                close()
+                            } label: {
+                                Image(systemName: "xmark.circle")
+                            }
+                            .help("Close")
                         }
-                        .help("Close")
+                        .font(.title2)
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, alignment: .topTrailing)
                     }
-                    .font(.title2)
-                    .buttonStyle(.plain)
-                    .frame(maxWidth: .infinity, alignment: .topTrailing)
+                    .padding()
                 }
-                .padding()
 
                 Spacer()
 
@@ -264,7 +268,7 @@ struct BrowserZoomOverlayView: View {
                             .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
                     }
                     centeredControlRow(height: 66) {
-                        zoomControlRow
+                        ObservationScope { zoomControlRow }
                     }
                 }
                 .buttonStyle(.plain)
@@ -283,13 +287,15 @@ struct BrowserZoomOverlayView: View {
                 .frame(width: 0, height: 0)
         }
         .safeAreaInset(edge: .trailing, spacing: 0) {
-            if zoom.useDevelopedRAW, supportsRAW9 {
-                rawAdjustmentPanel
-                    .frame(width: isImageOnlyPreview ? 0 : (isRAWPanelCollapsed ? 60 : 220))
-                    .clipped()
-                    .opacity(isImageOnlyPreview ? 0 : 1)
-                    .allowsHitTesting(!isImageOnlyPreview)
-                    .accessibilityHidden(isImageOnlyPreview)
+            ObservationScope {
+                if zoom.useDevelopedRAW, supportsRAW9 {
+                    rawAdjustmentPanel
+                        .frame(width: isImageOnlyPreview ? 0 : (isRAWPanelCollapsed ? 60 : 220))
+                        .clipped()
+                        .opacity(isImageOnlyPreview ? 0 : 1)
+                        .allowsHitTesting(!isImageOnlyPreview)
+                        .accessibilityHidden(isImageOnlyPreview)
+                }
             }
         }
         .focusable()
@@ -351,47 +357,55 @@ struct BrowserZoomOverlayView: View {
             subjectOutline = nil
             isLoadingSubjectOutline = false
         }
-        .task(id: selection.selectedFile?.url) {
-            adjustmentRefreshTask?.cancel()
-            isRAWAdjustmentRefreshPending = false
-            isEditingRAWAdjustment = false
-            whiteBalanceTask?.cancel()
-            isPickingWhiteBalance = false
-            isSamplingWhiteBalance = false
-            toneDefaults = RAW9ToneDefaults()
-            cameraTemperature = 6500
-            cameraTint = 0
-        }
-        .task(id: raw9DefaultsURL) {
-            // JPG browsing needs neither white balance nor tone decoder setup.
-            guard let url = raw9DefaultsURL else { return }
-            if let balance = try? await raw9.raw9WhiteBalance() {
-                guard !Task.isCancelled, selection.selectedFile?.url == url else { return }
-                cameraTemperature = balance.temperature
-                cameraTint = balance.tint
-            }
-            guard !Task.isCancelled else { return }
-            if let defaults = try? await raw9.raw9ToneSettings() {
-                guard !Task.isCancelled, selection.selectedFile?.url == url else { return }
-                toneDefaults = defaults
+        // Observers of model state live in their own scope, so a slider tick or
+        // a zoom-scale change does not rebuild the whole overlay.
+        .background {
+            ObservationScope {
+                Color.clear
+                    .onChange(of: zoomPresentation.zoomScale) { updateRAWPreviewViewport() }
+                    .task(id: selection.selectedFile?.url) {
+                        adjustmentRefreshTask?.cancel()
+                        isRAWAdjustmentRefreshPending = false
+                        isEditingRAWAdjustment = false
+                        whiteBalanceTask?.cancel()
+                        isPickingWhiteBalance = false
+                        isSamplingWhiteBalance = false
+                        toneDefaults = RAW9ToneDefaults()
+                        cameraTemperature = 6500
+                        cameraTint = 0
+                    }
+                    .task(id: raw9DefaultsURL) {
+                        // JPG browsing needs neither white balance nor tone decoder setup.
+                        guard let url = raw9DefaultsURL else { return }
+                        if let balance = try? await raw9.raw9WhiteBalance() {
+                            guard !Task.isCancelled, selection.selectedFile?.url == url else { return }
+                            cameraTemperature = balance.temperature
+                            cameraTint = balance.tint
+                        }
+                        guard !Task.isCancelled else { return }
+                        if let defaults = try? await raw9.raw9ToneSettings() {
+                            guard !Task.isCancelled, selection.selectedFile?.url == url else { return }
+                            toneDefaults = defaults
+                        }
+                    }
+                    .onChange(of: raw9.raw9Adjustments) {
+                        if zoom.showsUneditedRAW {
+                            // An edit should be visible, so return to the edited view; this refreshes the preview.
+                            zoom.setShowsUneditedRAW(false)
+                            return
+                        }
+                        guard !isEditingRAWAdjustment else { return }
+                        scheduleRAWAdjustmentRefresh()
+                    }
+                    .task(id: subjectOutlineTaskID) {
+                        await loadSubjectOutline()
+                    }
             }
         }
         .onChange(of: isPickingWhiteBalance) {
             if !isPickingWhiteBalance {
                 NSCursor.arrow.set()
             }
-        }
-        .onChange(of: raw9.raw9Adjustments) {
-            if zoom.showsUneditedRAW {
-                // An edit should be visible, so return to the edited view; this refreshes the preview.
-                zoom.setShowsUneditedRAW(false)
-                return
-            }
-            guard !isEditingRAWAdjustment else { return }
-            scheduleRAWAdjustmentRefresh()
-        }
-        .task(id: subjectOutlineTaskID) {
-            await loadSubjectOutline()
         }
     }
 

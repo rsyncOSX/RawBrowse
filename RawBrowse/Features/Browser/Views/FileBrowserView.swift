@@ -103,29 +103,39 @@ struct FileBrowserView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
+        // Each item reads its own state (selection, exports, scanning), so a
+        // selection change no longer rebuilds the whole browser view.
         ToolbarItemGroup {
-            Button("Exports (\(exports.outstandingCount))", systemImage: exports.failures.isEmpty ? "square.and.arrow.up" : "exclamationmark.triangle") {
-                isExportQueuePresented = true
+            ObservationScope {
+                Button("Exports (\(exports.outstandingCount))", systemImage: exports.failures.isEmpty ? "square.and.arrow.up" : "exclamationmark.triangle") {
+                    isExportQueuePresented = true
+                }
+                .popover(isPresented: $isExportQueuePresented) { RAW9ExportQueueView(queue: exports) }
             }
-            .popover(isPresented: $isExportQueuePresented) { RAW9ExportQueueView(queue: exports) }
-            Button("Refresh Folder", systemImage: "arrow.clockwise") { viewModel.refreshSelectedFolder() }
-                .disabled(!viewModel.canRefreshSelectedFolder)
-                .help("Rescan the selected folder for disk changes (Shift-Command-R)")
-            Button("Preview", systemImage: "arrow.up.left.and.arrow.down.right") {
-                viewModel.openZoom()
+            ObservationScope {
+                Button("Refresh Folder", systemImage: "arrow.clockwise") { viewModel.refreshSelectedFolder() }
+                    .disabled(!viewModel.canRefreshSelectedFolder)
+                    .help("Rescan the selected folder for disk changes (Shift-Command-R)")
             }
-            .disabled(selection.selectedFile == nil)
-            .help("Preview the selected image (Return)")
-
-            Button("Close-ups", systemImage: "viewfinder") {
-                isCloseUpsPresented.toggle()
+            ObservationScope {
+                Button("Preview", systemImage: "arrow.up.left.and.arrow.down.right") {
+                    viewModel.openZoom()
+                }
+                .disabled(selection.selectedFile == nil)
+                .help("Preview the selected image (Return)")
             }
-            .disabled(selection.selectedFiles.isEmpty && closeUps.reference == nil && !isCloseUpsPresented)
-            .help("Inspect manual close-ups, detected faces, and animal landmarks in selected images")
-            .accessibilityValue(isCloseUpsPresented ? "Shown" : "Hidden")
-
-            if contents.isScanning || contents.isCreatingThumbnails {
-                ProgressView().controlSize(.small)
+            ObservationScope {
+                Button("Close-ups", systemImage: "viewfinder") {
+                    isCloseUpsPresented.toggle()
+                }
+                .disabled(selection.selectedFiles.isEmpty && closeUps.reference == nil && !isCloseUpsPresented)
+                .help("Inspect manual close-ups, detected faces, and animal landmarks in selected images")
+                .accessibilityValue(isCloseUpsPresented ? "Shown" : "Hidden")
+            }
+            ObservationScope {
+                if contents.isScanning || contents.isCreatingThumbnails {
+                    ProgressView().controlSize(.small)
+                }
             }
         }
     }

@@ -50,7 +50,9 @@ struct BrowserGridView: View {
                         .onTapGesture(count: 2) {
                             viewModel.openZoom(for: file)
                         }
-                        .contextMenu { contextMenu(for: file) }
+                        // Menu content reads selection and CLIP state; keep those reads
+                        // out of the grid so they do not rebuild every cell.
+                        .contextMenu { ObservationScope { contextMenu(for: file) } }
                     }
                 }
                 .padding(gridPadding)
@@ -63,63 +65,67 @@ struct BrowserGridView: View {
             }
         }
         .overlay {
-            if selection.displayedFiles.isEmpty, !contents.isScanning, !clip.isSearching {
-                if let error = contents.scanError {
-                    ContentUnavailableView {
-                        Label("Couldn’t Read Folder", systemImage: "exclamationmark.triangle")
-                    } description: {
-                        Text(error)
-                    } actions: {
-                        Button("Retry") {
-                            if let folder = contents.selectedFolder {
-                                viewModel.selectFolder(folder)
+            ObservationScope {
+                if selection.displayedFiles.isEmpty, !contents.isScanning, !clip.isSearching {
+                    if let error = contents.scanError {
+                        ContentUnavailableView {
+                            Label("Couldn’t Read Folder", systemImage: "exclamationmark.triangle")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button("Retry") {
+                                if let folder = contents.selectedFolder {
+                                    viewModel.selectFolder(folder)
+                                }
                             }
                         }
+                    } else if clip.isShowingSimilarityResults {
+                        ContentUnavailableView(
+                            "No Similar Images",
+                            systemImage: "photo.stack",
+                            description: Text("The index contains no other compatible images."),
+                        )
+                    } else {
+                        ContentUnavailableView(
+                            clip.semanticSearchQuery.isEmpty ? "No Supported Files" : "No Semantic Matches",
+                            systemImage: clip.semanticSearchQuery.isEmpty
+                                ? "photo.on.rectangle.angled"
+                                : "sparkle.magnifyingglass",
+                            description: Text(
+                                clip.semanticSearchQuery.isEmpty
+                                    ? "This folder has no RAW, JPEG, TIFF, or PNG files. Open its subfolders with the arrow in the sidebar."
+                                    : "Try a different description.",
+                            ),
+                        )
                     }
-                } else if clip.isShowingSimilarityResults {
-                    ContentUnavailableView(
-                        "No Similar Images",
-                        systemImage: "photo.stack",
-                        description: Text("The index contains no other compatible images."),
-                    )
-                } else {
-                    ContentUnavailableView(
-                        clip.semanticSearchQuery.isEmpty ? "No Supported Files" : "No Semantic Matches",
-                        systemImage: clip.semanticSearchQuery.isEmpty
-                            ? "photo.on.rectangle.angled"
-                            : "sparkle.magnifyingglass",
-                        description: Text(
-                            clip.semanticSearchQuery.isEmpty
-                                ? "This folder has no RAW, JPEG, TIFF, or PNG files. Open its subfolders with the arrow in the sidebar."
-                                : "Try a different description.",
-                        ),
-                    )
                 }
-            }
 
-            if clip.isSearching {
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .accessibilityLabel("Searching images")
+                if clip.isSearching {
+                    ProgressView()
+                        .progressViewStyle(.circular)
+                        .accessibilityLabel("Searching images")
+                }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            HStack(spacing: 12) {
-                Text("\(selection.displayedFiles.count) images")
-                Divider().frame(height: 14)
-                Text("\(selection.selectedFileIDs.count) selected")
-                Spacer()
-                if clip.isShowingSemanticResults {
-                    Button("Back to Folder", systemImage: "arrow.uturn.backward") {
-                        clip.clearSemanticSearchResults()
+            ObservationScope {
+                HStack(spacing: 12) {
+                    Text("\(selection.displayedFiles.count) images")
+                    Divider().frame(height: 14)
+                    Text("\(selection.selectedFileIDs.count) selected")
+                    Spacer()
+                    if clip.isShowingSemanticResults {
+                        Button("Back to Folder", systemImage: "arrow.uturn.backward") {
+                            clip.clearSemanticSearchResults()
+                        }
                     }
+                    findSharpestControl
                 }
-                findSharpestControl
+                .font(.callout)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.bar)
             }
-            .font(.callout)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.bar)
         }
         .focusable()
         .focused($isFocused)
