@@ -15,6 +15,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## Contents
 
+- [What's new in 1.2.0](#whats-new-in-120)
 - [Requirements](#requirements)
 - [Getting started](#getting-started)
 - [Sandboxed by design](#sandboxed-by-design)
@@ -28,6 +29,26 @@ RawBrowse never changes your original photos and never uploads them.
 - [Documentation](#documentation)
 - [Swift package dependencies](#swift-package-dependencies)
 - [Project layout](#project-layout)
+
+## What's new in 1.2.0
+
+### RAW 9 editing
+
+- **More decoder controls**: local tone map and highlight recovery under **Light**; color noise reduction, detail, moiré reduction and despeckle under **Detail**; lens correction and gamut mapping under **RAW options**. Each starts at the decoder's default for the photo. Controls the decoder doesn't support for a photo are dimmed with a note. See [RAW 9 editing and export](#raw-9-editing-and-export).
+- **Edited / Unedited**: press `\` or click the eye button to compare your adjustments with the unedited image. Crop and straightening stay in place, and switching back and forth is instant.
+- Adjustments saved by earlier versions open unchanged.
+
+### Histogram
+
+- **Clipping warnings**: markers in the histogram's top corners show when shadows or highlights are clipped, and by how much. See [Browsing and viewing](#browsing-and-viewing).
+
+### Faster and smoother
+
+- **Launch**: the SAM 3 model now loads in the background, which removes a pause of about 1.7 seconds at launch.
+- **Zoom**: moving between photos no longer pauses for 90–120 ms each time a new image appears.
+- **RAW sliders**: dragging a slider redraws only that slider, not the whole panel, so editing stays responsive.
+- **Zoom, grid and toolbar**: changing the selection, zooming or pressing an arrow key redraws only the parts of the window that changed.
+- **Sidebar**: much less disk access on the main thread while the sidebar updates.
 
 ## Requirements
 

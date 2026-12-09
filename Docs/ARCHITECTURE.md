@@ -2,7 +2,7 @@
 
 This document explains how RawBrowse works internally: how the app is put together, who owns which state, how a folder becomes a grid of thumbnails, how CLIP search and SAM 3 Deep Review run, and where everything is stored. It is written for developers who want to change the app. File paths are relative to the repository root.
 
-Last reviewed for version 1.1.9 (December 2026).
+Last reviewed for version 1.2.0 (December 2026).
 
 ## Contents
 
@@ -96,7 +96,7 @@ Everything runs on the Mac. The only network access is the optional download of 
 | `RawBrowse/Main` | App entry point (`RawBrowseApp`), `AppDelegate` (quit handling), menu commands, the composition root `FileBrowserViewModel` (its AI actions are in `FileBrowserViewModel+AI.swift`), and `BrowserWorkspaceEnvironment`, which injects every model into a scene. |
 | `RawBrowse/Features/Browser` | Folder tree, file list, grid, selection, histogram, sidebar and the remembered-folder store. |
 | `RawBrowse/Features/Browser/Sidebar` | Sidebar view and rows, Favorites/Locations rows, Home and disk discovery, the access panel, CLIP badges and the index panel. |
-| `RawBrowse/Features/Zoom` | Zoom overlay, focus-point markers, metadata panel, XMP rating reader. |
+| `RawBrowse/Features/Zoom` | Zoom overlay, focus-point markers, metadata panel, XMP rating reader, display preparation (`DisplayReadyImage`). |
 | `RawBrowse/Features/RAW9` | RAW 9 adjustments, preview renderer, sidecar store, crop editor and export queue. |
 | `RawBrowse/Features/CLIP` | CLIP model loading, index files, index scope, indexing, semantic and similarity search. |
 | `RawBrowse/Features/DeepReview` | SAM 3 Deep Review (Find Sharpest): runtime, controller, pipeline, sharpness and subject-detail scoring, verdicts and the thumbnail badge. |
@@ -104,7 +104,8 @@ Everything runs on the Mac. The only network access is the optional download of 
 | `RawBrowse/Features/ModelDownloads` | Model catalog, GitHub manifest download service, licence acceptance, download UI. |
 | `RawBrowse/Features/Settings` | `BrowserSettings`, persistence, memory diagnostics and the Settings tabs. |
 | `RawBrowse/Features/About` | About window. |
-| `RawBrowse/Infrastructure/CatalogAccess` | Security-scoped access sessions and leases; URL hierarchy helpers. |
+| `RawBrowse/Infrastructure` | `ObservationScope` (see [5.5](#55-keeping-the-main-thread-free)). |
+| `RawBrowse/Infrastructure/CatalogAccess` | Security-scoped access sessions and leases; URL hierarchy helpers; cached folder-URL standardization (`URL+CachedStandardization.swift`). |
 | `RawBrowse/Infrastructure/ImageLoading` | `BrowserImageLoader`, memory and disk caches, cache eviction policy. |
 | `RawBrowse/Infrastructure/Concurrency` | `LatestTaskRunner`. |
 | `RawBrowse/Infrastructure/Logging` | Opt-in performance log and `Logger.process`. |
@@ -221,7 +222,7 @@ RawBrowse uses Swift 6 strict concurrency. The rules below keep long-running wor
 | Feature models and view state | `CatalogStore`, `ZoomModel`, `CLIPFeatureModel`, `RAW9ExportQueue` | `@Observable @MainActor` |
 | Shared services with internal state | `BrowserImageLoader`, `MemoryImageCache`, `ThumbnailDiskCache`, `FullSizeJPGDiskCache`, `RAW9PreviewRenderer`, `RAW9SidecarStore`, `CLIPIndexStore` | `actor` |
 | Pure computation | `CLIPIndexScope`, `SidebarIndexState`, `CLIPIndexList`, scorers, `DiskCachePolicy` | `nonisolated` enums and structs |
-| Heavy work that must leave the caller's actor | `CLIPSearchEngine.synchronize/search`, `RawBrowseDeepAIReviewPipeline.review`, `BrowserImageLoader.resizedPreview`, RAW 9 export | `@concurrent` functions or `Task.detached` |
+| Heavy work that must leave the caller's actor | `CLIPSearchEngine.synchronize/search`, `RawBrowseDeepAIReviewPipeline.review`, `BrowserImageLoader.resizedPreview`, `DisplayReadyImage.prepare`, SAM 3 loading (`DeepAIReviewRuntime.loadSAM3`), RAW 9 export | `@concurrent` functions or `Task.detached` |
 
 ### 5.2 Replaceable operations
 
@@ -250,6 +251,15 @@ Some work must finish even if the view that started it disappears:
 - **CLIP indexing**: `CLIPFeatureModel.beginIndexing` keeps the writer until it exits, even after cancellation, and refuses a new writer until then.
 - **RAW 9 exports**: `RAW9ExportQueue` has its own worker task, which never belongs to a view's `.task`.
 - **Developed RAW previews**: `developedPreview(for:)` runs in a task that is independent of the Zoom caller, so the disk cache still gets the result.
+
+### 5.5 Keeping the main thread free
+
+Instruments traces showed four kinds of main-thread cost. Each has a fixed pattern:
+
+- **Whole-view rebuilds.** SwiftUI re-runs a view's whole `body` when any observable property read there changes. `ObservationScope` (`Infrastructure/ObservationScope.swift`) runs a section in its own `body`, so its reads are tracked separately. The zoom overlay's image layer, top bar, control row and RAW panel, the grid's context menus, overlay and status bar, and each toolbar button use one. When a large view reads several models, wrap each section that reads its own state in a scope.
+- **One value read by many views.** `RAW9EditingSession` manages observation by hand. Readers of `raw9Adjustments` see every change; `adjustment(_:)` is observed per field, and `setAdjustments` notifies only the fields that changed. Each RAW slider reads only its own field, and the zoom image layer reads only crop and straightening. `RAW9EditingSession.observedFields` must list every `RAW9Adjustments` property; a test checks it.
+- **Image decode in the frame commit.** Core Animation decodes and color-converts a `CGImage` on the main thread when it is first shown. `DisplayReadyImage.prepare` redraws zoom images off the main actor into a bitmap in the main screen's color space and Core Animation's pixel layout (16-bit RAW previews stay 16-bit). `ZoomModel` prepares every image before assigning `zoomImage`.
+- **`stat` calls.** `URL.standardizedFileURL` calls `stat` to learn whether a path is a folder. `cachedStandardizedFileURL` remembers folder results (files and missing paths are not cached) and is used by sidebar rows, `CLIPIndexScope`, `SidebarIndexState` and catalog lookups. Use it for folder URLs read during view updates.
 
 ## 6. Sandbox and folder access
 
@@ -460,8 +470,9 @@ Disk caches use `DiskCachePolicy`: it records each file's size, uses the file's 
 2. Loads metadata (`RawParserKit.RawImageLoader.metadata`) and the XMP rating (`XMPRatingReader`) in parallel.
 3. In **JPG** mode, loads the preview (see [8.3](#83-preview-path)).
 4. In **RAW 9** mode, restores the adjustments sidecar and renders through `RAW9PreviewRenderer` at the display's size. Zooming in switches to native-resolution rendering (`updateRAWPreviewViewport`).
+5. Prepares the image for display with `DisplayReadyImage` (see [5.5](#55-keeping-the-main-thread-free)) before assigning `zoomImage`.
 
-`BrowserZoomOverlayView` draws the image with pan and zoom, the focus point, the histogram (RawCullCore's `HistogramCalculator` via `BrowserHistogramCalculator`) and the metadata panel. `BrowserHistogramCalculator.clipping(from:)` counts clipped pixels in the same bounded sample: a highlight when any channel is 255, a shadow when all channels are 0. `BrowserHistogramClipping` flags a warning at 0.05 % or more, and `BrowserHistogramView` shows it as a marker in each top corner. XMP ratings and rejects are read only. RawBrowse never writes XMP.
+`BrowserZoomOverlayView` draws the image with pan and zoom, the focus point, the histogram (RawCullCore's `HistogramCalculator` via `BrowserHistogramCalculator`) and the metadata panel. `BrowserHistogramCalculator.clipping(from:)` counts clipped pixels in a sample bounded to the same 512 px: a highlight when any channel is 255, a shadow when all channels are 0. `BrowserHistogramClipping` flags a warning at 0.05 % or more, and `BrowserHistogramView` shows it as a marker in each top corner. XMP ratings and rejects are read only. RawBrowse never writes XMP.
 
 ## 11. RAW 9 editing and export
 
@@ -480,7 +491,7 @@ flowchart LR
 - **Adjustments**: `RAW9Adjustments` holds white balance, exposure, noise reduction, sharpness, detail contrast, contrast, saturation, vibrance, shadows, tone, straightening and crop. It also holds optional decoder options: local tone map, highlight recovery, color noise reduction, detail, moiré reduction, despeckle, lens correction and gamut mapping. `nil` keeps the photo's decoder default, so older sidecars load unchanged.
 - **Decoder defaults and support**: `RAW9ToneDefaults` carries each photo's decoder defaults and the `CIRAWFilter` `is…Supported` flags (`isLoaded` is false until read). The renderer sets an option only when the decoder supports it, and restores the default when the adjustment is `nil`, since the filter is reused. `RAWAdjustmentControls` dims unsupported controls with a note.
 - **Edited / Unedited**: `ZoomModel.setShowsUneditedRAW(_:)` renders `ZoomModel.uneditedAdjustments(from:)`: defaults plus the current crop and straightening. `ZoomModel` keeps the latest edited and unedited fit-size renders (not native-size ones) so switching is instant, because the renderer's cache keeps one adjustment version per photo. The view turns the compare off on any adjustment change, and `openZoom` turns it off for each photo. Key: `\` (`ZoomOverlayKeyAction.toggleUneditedRAW`).
-- **Session**: `RAW9EditingSession` keeps one current set of adjustments, a copy/paste buffer and pending saves per file. It tracks unsaved revisions and failed saves, and offers a retry.
+- **Session**: `RAW9EditingSession` keeps one current set of adjustments, a copy/paste buffer and pending saves per file. It tracks unsaved revisions and failed saves, and offers a retry. Adjustments are observed per field, so a slider rebuilds only when its own value changes (see [5.5](#55-keeping-the-main-thread-free)).
 - **Sidecars**: `RAW9SidecarStore` writes `<original filename>.rawcull-raw9.json` next to the photo (format version 1), validates values on load, and never modifies the RAW file.
 - **Rendering**: `RAW9PreviewRenderer.zoom` reuses its `CIRAWFilter` and a small cache of rendered previews. Previews render at the display size in 8-bit or 16-bit (**Settings › Images**). Exports always render at full resolution.
 - **Export**: `RAW9ExportQueue.shared` runs one job at a time. It takes security-scoped access for the source and destination when the job is queued, so a queued job keeps working after Zoom closes. Exports write supported ImageIO types plus 10-bit HEIF and OpenEXR, keep EXIF, lens and GPS data, update dimensions and orientation, and drop MakerNotes. Failures are kept for retry.
@@ -633,7 +644,7 @@ flowchart TD
 Main types:
 
 - `DeepReviewModel`: activates SAM 3, prepares candidates and starts a run.
-- `DeepAIReviewRuntime`: installs `CoreAISAM3Provider` into a `SegmentationService` with memory and disk mask stores (`SubjectMaskRepository`, `SubjectMaskSelector`). Masks are cached at `~/Library/Caches/RawBrowse/SubjectMasks-v2`.
+- `DeepAIReviewRuntime`: validates and loads the SAM 3 bundle off the main actor (`loadSAM3`, `@concurrent`; validation hashes every file), ignores the result if the activation was cancelled, and installs `CoreAISAM3Provider` into a `SegmentationService` with memory and disk mask stores (`SubjectMaskRepository`, `SubjectMaskSelector`). Masks are cached at `~/Library/Caches/RawBrowse/SubjectMasks-v2`.
 - `DeepAIReviewController`: the observable state machine (`idle → preparing → running → completing → completed`, or `cancelled` / `failed`). It owns cancellation and run generations, and serves masks for the Zoom subject outline. It also exposes what the main window shows: `runProgress` for the bottom bar, `failureMessage`, and `latestAssessmentsByFileID` for the thumbnail badges.
 - `RawBrowseDeepAIReviewPipeline` (in `DeepAIReviewFeature.swift`): the `@concurrent` loop that decodes each image, chooses prompt attempts (`promptAttempts(preset:subjectLabel:)`), gets the mask and scores it. Issues such as `poorMaskQuality` or `backgroundDetailDominated` are recorded per candidate.
 - `DeepAIReviewAssessor` (in `DeepAIReviewVerdict.swift`): turns scores into verdicts relative to the sharpest frame. **Sharpest**; **Nearly as sharp** at 95 % or more (too close to call); **Slightly softer** at 80 % or more; **Soft** below that; **No subject** when no score could be measured. It adds two focus warnings: background detail dominates, or the AF point lies outside a whole-subject mask (head and face masks are skipped, since an AF point on the body is expected there). `DeepAIReviewVerdictBadge` draws the verdict on the thumbnail.
@@ -646,7 +657,7 @@ The pipeline supports presets (Auto, Full Subject, Head/Face) and scopes (Automa
 
 The close-ups panel (toolbar **Close-ups**) shows manual close-up regions, detected faces and animal landmarks for the selected images. The views and evidence engine come from PhotoEvidenceKit (`PhotoEvidenceUI`, `PhotoEvidenceEngine`, `PhotoEvidenceContracts`). The app supplies adapters:
 
-- `BrowserCloseUpAdapter`: access leases and image services.
+- `BrowserCloseUpRenderer` (in `BrowserCloseUpAdapter.swift`): access leases and image services.
 - `BrowserCloseUpDecodedSource`: decoding, matching the RAW 9 straighten-then-crop pipeline without changing the editing session.
 - `BrowserCloseUpFrameAdapter`: metadata read off the main actor, and stable revisions across launches.
 - `BrowserCloseUpRegionStore`: small saved region preferences.
@@ -741,7 +752,7 @@ Models take their dependencies as closures with production defaults, so tests ca
 | `BrowserImageLoader` | `fullSizeCache`, `extractPreview` |
 | Disk caches | `cacheDirectory`, `maximumBytes` |
 
-Main suites: catalog persistence and sidebar locations; sidebar keyboard navigation; feature ownership and cancellation (`FeatureOwnershipTests`, `ConcurrencyOwnershipTests`); thumbnails and caches; CLIP (`CLIPFeatureTests`, `CLIPIndexScopeTests`, `CLIPIndexAbsorptionTests`, `CLIPIndexListTests`, `SidebarIndexStateTests`); Deep Review scoring and Find Sharpest verdicts (`DeepAIReviewVerdictTests`); RAW 9 sidecars, previews and the export queue; model downloads; close-ups; Zoom keyboard and focus-point handling.
+Main suites: catalog persistence and sidebar locations; sidebar keyboard navigation; feature ownership and cancellation (`FeatureOwnershipTests`, `ConcurrencyOwnershipTests`); thumbnails and caches; CLIP (`CLIPFeatureTests`, `CLIPIndexScopeTests`, `CLIPIndexAbsorptionTests`, `CLIPIndexListTests`, `SidebarIndexStateTests`); Deep Review scoring and Find Sharpest verdicts (`DeepAIReviewVerdictTests`); RAW 9 sidecars, previews, the export queue and per-field adjustment observation (`RAW9AdjustmentObservationTests`); model downloads; close-ups; Zoom keyboard and focus-point handling.
 
 ## 19. Package dependencies
 
