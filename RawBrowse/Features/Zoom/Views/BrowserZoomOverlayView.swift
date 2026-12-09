@@ -328,7 +328,7 @@ struct BrowserZoomOverlayView: View {
             dismiss()
             return .handled
         }
-        .onKeyPress(characters: CharacterSet(charactersIn: "+-jJrRsSaAeEpPxX")) { press in
+        .onKeyPress(characters: CharacterSet(charactersIn: "+-jJrRsSaAeEpPxX\\")) { press in
             handleKeyAction(ZoomOverlayKeyAction.resolve(
                 characters: press.characters,
                 keyCode: 0,
@@ -382,12 +382,22 @@ struct BrowserZoomOverlayView: View {
             }
         }
         .onChange(of: raw9.raw9Adjustments) {
+            if zoom.showsUneditedRAW {
+                // An edit should be visible, so return to the edited view; this refreshes the preview.
+                zoom.setShowsUneditedRAW(false)
+                return
+            }
             guard !isEditingRAWAdjustment else { return }
             scheduleRAWAdjustmentRefresh()
         }
         .task(id: subjectOutlineTaskID) {
             await loadSubjectOutline()
         }
+    }
+
+    /// Crop and straightening are kept in the unedited view, so they do not count as edits here.
+    private var hasRAWEdits: Bool {
+        raw9.raw9Adjustments != ZoomModel.uneditedAdjustments(from: raw9.raw9Adjustments)
     }
 
     private func scheduleRAWAdjustmentRefresh() {
@@ -602,6 +612,24 @@ struct BrowserZoomOverlayView: View {
                 isSamplingWhiteBalance = false
                 viewModel.openZoom()
             }
+            Toggle(isOn: Binding(get: { zoom.showsUneditedRAW }, set: { zoom.setShowsUneditedRAW($0) })) {
+                ZoomControlBadge(width: 62) {
+                    HStack(spacing: 6) {
+                        Image(systemName: zoom.showsUneditedRAW ? "eye.slash" : "eye")
+                            .foregroundStyle(zoom.showsUneditedRAW ? .yellow : .primary)
+                        Text("\\")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .toggleStyle(.button)
+            .disabled(!zoom.canCompareUneditedRAW || !hasRAWEdits)
+            .accessibilityLabel("Show unedited")
+            .help(zoom.canCompareUneditedRAW
+                ? "\\: switch between your RAW 9 adjustments and the unedited RAW 9 image"
+                : "Edited/Unedited compare needs a RAW 9 photo")
             Button { decreaseZoom() } label: {
                 ZoomControlBadge {
                     Image(systemName: "minus.magnifyingglass")
@@ -881,6 +909,11 @@ struct BrowserZoomOverlayView: View {
 
         case .toggleFocusPoints:
             toggleFocusPoint()
+            return .handled
+
+        case .toggleUneditedRAW:
+            guard zoom.canCompareUneditedRAW, hasRAWEdits else { return .ignored }
+            zoom.setShowsUneditedRAW(!zoom.showsUneditedRAW)
             return .handled
         }
     }

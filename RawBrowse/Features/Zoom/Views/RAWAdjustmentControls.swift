@@ -11,6 +11,7 @@ struct RAWAdjustmentControls: View {
     let isWhiteBalancePickerDisabled: Bool
     /// Called when the user starts or stops dragging a slider.
     let onEditingChanged: (Bool) -> Void
+    @AppStorage("raw9.showsMoreDetailControls") private var showsMoreDetail = false
 
     var body: some View {
         @Bindable var raw9 = raw9
@@ -59,6 +60,12 @@ struct RAWAdjustmentControls: View {
                     set: { raw9.raw9Adjustments.globalToneMap = $0 },
                 ), range: 0 ... 1, reset: { raw9.raw9Adjustments.globalToneMap = nil })
                     .help("RAW tone curve: 0 is linear; 1 is the full default curve. This is an amount, not a centered adjustment.")
+                decoderSlider("Local tone map", value: $raw9.raw9Adjustments.localToneMap,
+                              defaultValue: toneDefaults.localToneMap, isSupported: toneDefaults.isLocalToneMapSupported)
+                    .help("Local tone mapping amount: 0 disables it; 1 is the maximum. Starts at the photo’s decoder default.")
+                decoderToggle("Highlight recovery", value: $raw9.raw9Adjustments.highlightRecovery,
+                              defaultValue: toneDefaults.highlightRecovery, isSupported: toneDefaults.isHighlightRecoverySupported)
+                    .help("Reconstruct clipped highlights from the remaining channels.")
             }
             rawControlGroup("Color") {
                 adjustmentSlider("Saturation", value: Binding(
@@ -80,6 +87,29 @@ struct RAWAdjustmentControls: View {
                     .help("RAW sharpness amount: 0 disables sharpening; 1 is the maximum. Starts at the photo’s decoder default.")
                 adjustmentSlider("Detail contrast", value: decoderOffsetBinding($raw9.raw9Adjustments.contrast, defaultValue: toneDefaults.detailContrast),
                                  range: -toneDefaults.detailContrast ... (1 - toneDefaults.detailContrast), reset: { raw9.raw9Adjustments.contrast = 0 })
+                decoderSlider("Color noise", value: $raw9.raw9Adjustments.colorNoiseReduction,
+                              defaultValue: toneDefaults.colorNoiseReduction, isSupported: toneDefaults.isColorNoiseReductionSupported,
+                              unsupportedNote: "Automatic with RAW 9")
+                DisclosureGroup("More detail", isExpanded: $showsMoreDetail) {
+                    VStack(spacing: 10) {
+                        decoderSlider("Detail", value: $raw9.raw9Adjustments.detail,
+                                      defaultValue: toneDefaults.detail, isSupported: toneDefaults.isDetailSupported)
+                        decoderSlider("Moiré reduction", value: $raw9.raw9Adjustments.moireReduction,
+                                      defaultValue: toneDefaults.moireReduction, isSupported: toneDefaults.isMoireReductionSupported)
+                        decoderSlider("Despeckle", value: $raw9.raw9Adjustments.despeckle,
+                                      defaultValue: toneDefaults.despeckle, isSupported: toneDefaults.isDespeckleSupported)
+                    }
+                    .padding(.top, 8)
+                }
+                .font(.caption)
+            }
+            rawControlGroup("RAW options") {
+                decoderToggle("Lens correction", value: $raw9.raw9Adjustments.lensCorrection,
+                              defaultValue: toneDefaults.lensCorrection, isSupported: toneDefaults.isLensCorrectionSupported)
+                    .help("Correct distortion and vignetting from the lens profile.")
+                decoderToggle("Gamut mapping", value: $raw9.raw9Adjustments.gamutMapping,
+                              defaultValue: toneDefaults.gamutMapping, isSupported: true)
+                    .help("Compress out-of-gamut colors into the output color space instead of clipping them.")
             }
         }
         .controlSize(.small)
@@ -103,6 +133,42 @@ struct RAWAdjustmentControls: View {
     private func decoderOffsetBinding(_ value: Binding<Double>, defaultValue: Double) -> Binding<Double> {
         Binding(get: { min(1 - defaultValue, max(-defaultValue, value.wrappedValue)) },
                 set: { value.wrappedValue = $0 })
+    }
+
+    /// A 0...1 decoder amount where nil keeps the photo's default.
+    private func decoderSlider(_ title: String, value: Binding<Double?>, defaultValue: Double, isSupported: Bool,
+                               unsupportedNote: String = "Unavailable with RAW 9") -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            adjustmentSlider(title, value: Binding(
+                get: { min(1, max(0, value.wrappedValue ?? defaultValue)) },
+                set: { value.wrappedValue = $0 },
+            ), range: 0 ... 1, fractionDigits: 2, reset: { value.wrappedValue = nil })
+                .disabled(!isSupported)
+            unsupportedLabel(isSupported: isSupported, note: unsupportedNote)
+        }
+    }
+
+    private func decoderToggle(_ title: String, value: Binding<Bool?>, defaultValue: Bool, isSupported: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(title, isOn: Binding(
+                get: { value.wrappedValue ?? defaultValue },
+                // Storing the default as nil keeps later decoder defaults in effect.
+                set: { value.wrappedValue = $0 == defaultValue ? nil : $0 },
+            ))
+            .toggleStyle(.switch)
+            .font(.caption)
+            .disabled(!isSupported)
+            unsupportedLabel(isSupported: isSupported, note: "Unavailable with RAW 9")
+        }
+    }
+
+    @ViewBuilder
+    private func unsupportedLabel(isSupported: Bool, note: String) -> some View {
+        if toneDefaults.isLoaded, !isSupported {
+            Text(note)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
     }
 
     private func adjustmentSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, fractionDigits: Int = 1,

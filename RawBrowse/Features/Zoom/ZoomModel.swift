@@ -11,6 +11,8 @@ final class ZoomModel {
     private(set) var file: BrowserFileItem?
     private(set) var raw9SupportedURL: URL?
     var useDevelopedRAW = false
+    /// Shows the RAW 9 defaults instead of the user's adjustments, keeping crop and straightening.
+    private(set) var showsUneditedRAW = false
     // A bounded fallback is used until the overlay reports its actual backing-pixel size.
     private var fitPreviewDimension: CGFloat = 2560
     private var needsNativeRAWPreview = false
@@ -39,6 +41,19 @@ final class ZoomModel {
     var isZoomExifInfoLoaded = false
     private(set) var isApplyingRAW9 = false
     @ObservationIgnored private var renderOperationID = UUID()
+    /// The latest edited and unedited renders, so switching between them is instant.
+    /// The renderer's own cache keeps only one adjustment version per photo.
+    private struct RenderedRAWPreview {
+        let url: URL
+        let adjustments: RAW9Adjustments
+        let bitDepth: RAWPreviewBitDepth
+        let maximumDimension: CGFloat?
+        let image: CGImage
+        let isReduced: Bool
+        let seconds: Double?
+    }
+
+    @ObservationIgnored private var comparisonRenders: [Bool: RenderedRAWPreview] = [:]
     @ObservationIgnored private var isOpeningZoom = false
     @ObservationIgnored private var zoomTask: Task<Void, Never>?
     @ObservationIgnored private let imageLoader: BrowserImageLoader
@@ -69,6 +84,28 @@ final class ZoomModel {
         }
     }
 
+    /// RAW 9 defaults with the current crop and straightening, so both views line up.
+    nonisolated static func uneditedAdjustments(from adjustments: RAW9Adjustments) -> RAW9Adjustments {
+        var unedited = RAW9Adjustments()
+        unedited.crop = adjustments.crop
+        unedited.straightenAngle = adjustments.straightenAngle
+        return unedited
+    }
+
+    private var displayedAdjustments: RAW9Adjustments {
+        showsUneditedRAW ? Self.uneditedAdjustments(from: raw9.raw9Adjustments) : raw9.raw9Adjustments
+    }
+
+    var canCompareUneditedRAW: Bool {
+        useDevelopedRAW && file != nil && raw9SupportedURL == file?.url
+    }
+
+    func setShowsUneditedRAW(_ value: Bool) {
+        guard showsUneditedRAW != value, !value || canCompareUneditedRAW else { return }
+        showsUneditedRAW = value
+        refreshRAW9Preview()
+    }
+
     func pasteRAW9Adjustments() {
         guard raw9.pasteRAW9Adjustments() else { return }
         useDevelopedRAW = true
@@ -82,6 +119,10 @@ final class ZoomModel {
         preserveViewport: Bool = false,
     ) {
         needsNativeRAWPreview = initialZoomMode == .actualPixels || presentation.zoomScale > 1
+        if file?.url != selectedFile.url {
+            comparisonRenders.removeAll()
+        }
+        showsUneditedRAW = false
         file = selectedFile
         raw9SupportedURL = nil
 
@@ -128,7 +169,7 @@ final class ZoomModel {
                     if !Task.isCancelled, raw9SupportedURL == selectedFile.url,
                        let renderedAdjustments,
                        renderedDimension != rawPreviewMaximumDimension
-                       || renderedAdjustments != raw9.raw9Adjustments
+                       || renderedAdjustments != displayedAdjustments
                        || renderedBitDepth != settingsModel.values.rawPreviewBitDepth {
                         refreshRAW9Preview()
                     }
@@ -157,6 +198,10 @@ final class ZoomModel {
                         loadedImage = preview.image
                         loadedRAWIsReduced = preview.isReduced
                         loadedRAWRenderSeconds = Self.seconds(started.duration(to: .now))
+                        remember(RenderedRAWPreview(url: selectedFile.url, adjustments: raw9.raw9Adjustments,
+                                                    bitDepth: renderedBitDepth, maximumDimension: renderedDimension,
+                                                    image: preview.image, isReduced: preview.isReduced,
+                                                    seconds: loadedRAWRenderSeconds), unedited: false)
                     } else {
                         loadedImage = try await imageLoader.developedPreview(for: selectedFile.url)
                     }
@@ -210,12 +255,22 @@ final class ZoomModel {
         // Restoration and viewport changes must not cancel the initial image/metadata load.
         // Its completion compares the rendered inputs with the latest requested inputs.
         guard !isOpeningZoom else { return }
-        let adjustments = raw9.raw9Adjustments
+        let unedited = showsUneditedRAW
+        let adjustments = displayedAdjustments
         let bitDepth = settingsModel.values.rawPreviewBitDepth
         let maximumDimension = rawPreviewMaximumDimension
         zoomTask?.cancel()
         let operationID = UUID()
         renderOperationID = operationID
+        if let cached = comparisonRenders[unedited], cached.url == url, cached.adjustments == adjustments,
+           cached.bitDepth == bitDepth, cached.maximumDimension == maximumDimension {
+            isApplyingRAW9 = false
+            zoomImage = cached.image
+            displayedRAWIsReduced = cached.isReduced
+            displayedRAWRenderSeconds = cached.seconds
+            zoomImageError = nil
+            return
+        }
         isApplyingRAW9 = true
         let access = CatalogAccess.shared.lease(for: url)
         zoomTask = Task {
@@ -232,15 +287,28 @@ final class ZoomModel {
                 let started = ContinuousClock.now
                 let preview = try await renderRAWPreview(url, adjustments, bitDepth, maximumDimension)
                 guard !Task.isCancelled, file?.url == url, useDevelopedRAW else { return }
+                let seconds = Self.seconds(started.duration(to: .now))
+                remember(RenderedRAWPreview(url: url, adjustments: adjustments, bitDepth: bitDepth,
+                                            maximumDimension: maximumDimension, image: preview.image,
+                                            isReduced: preview.isReduced, seconds: seconds), unedited: unedited)
                 zoomImage = preview.image
                 displayedRAWIsReduced = preview.isReduced
-                displayedRAWRenderSeconds = Self.seconds(started.duration(to: .now))
+                displayedRAWRenderSeconds = seconds
                 zoomImageError = nil
             } catch {
                 guard !Task.isCancelled, file?.url == url else { return }
                 zoomImageError = "RAW development failed: \(error.localizedDescription)"
             }
         }
+    }
+
+    private func remember(_ preview: RenderedRAWPreview, unedited: Bool) {
+        // Native-size renders can be hundreds of megabytes; keep only fit-size previews.
+        guard preview.maximumDimension != nil else {
+            comparisonRenders[unedited] = nil
+            return
+        }
+        comparisonRenders[unedited] = preview
     }
 
     private static func seconds(_ duration: Duration) -> Double {
@@ -256,6 +324,8 @@ final class ZoomModel {
         isOpeningZoom = false
         renderOperationID = UUID()
         isApplyingRAW9 = false
+        showsUneditedRAW = false
+        comparisonRenders.removeAll()
         presentation.zoomOverlayVisible = false
         zoomImage = nil
         displayedRAWIsReduced = nil

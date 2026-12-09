@@ -26,6 +26,26 @@ struct BrowserHistogramCalculatorTests {
         #expect(histogram[1 ..< 255].allSatisfy { $0 == 0 })
     }
 
+    @Test
+    func `Clipping counts full black and full white pixels`() throws {
+        let image = try makeSplitImage(width: 1024, height: 512)
+
+        let clipping = BrowserHistogramCalculator.clippingSync(from: image)
+
+        #expect(abs(clipping.shadows - 0.5) < 0.01)
+        #expect(abs(clipping.highlights - 0.5) < 0.01)
+        #expect(clipping.isShadowWarning)
+        #expect(clipping.isHighlightWarning)
+    }
+
+    @Test
+    func `Small clipped areas do not warn`() {
+        let clipping = BrowserHistogramClipping(shadows: 0.0001, highlights: 0.0004)
+
+        #expect(!clipping.isShadowWarning)
+        #expect(!clipping.isHighlightWarning)
+    }
+
     private func makeSplitImage(width: Int, height: Int) throws -> CGImage {
         let context = try #require(CGContext(
             data: nil,

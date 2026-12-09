@@ -69,6 +69,15 @@ nonisolated struct RAW9Adjustments: Equatable, Sendable, Codable {
     var overallContrast: Double?
     var saturation: Double?
     var vibrance: Double?
+    // Native decoder controls; nil keeps the decoder's default for the photo.
+    var localToneMap: Double?
+    var highlightRecovery: Bool?
+    var colorNoiseReduction: Double?
+    var detail: Double?
+    var moireReduction: Double?
+    var despeckle: Double?
+    var lensCorrection: Bool?
+    var gamutMapping: Bool?
 }
 
 /// Shared Core Image geometry for the crop draft, developed previews, and exports.
@@ -149,6 +158,23 @@ nonisolated struct RAW9ToneDefaults: Sendable {
     var noiseReduction: Double = 0
     var sharpness: Double = 0
     var detailContrast: Double = 0
+    var localToneMap: Double = 0
+    var highlightRecovery = false
+    var colorNoiseReduction: Double = 0
+    var detail: Double = 0
+    var moireReduction: Double = 0
+    var despeckle: Double = 0
+    var lensCorrection = false
+    var gamutMapping = true
+    /// False until read from a decoder, so the panel does not report missing support early.
+    var isLoaded = false
+    var isLocalToneMapSupported = false
+    var isHighlightRecoverySupported = false
+    var isColorNoiseReductionSupported = false
+    var isDetailSupported = false
+    var isMoireReductionSupported = false
+    var isDespeckleSupported = false
+    var isLensCorrectionSupported = false
 }
 
 /// Keeps the filter and its intermediate render cache off the main actor.
@@ -213,7 +239,23 @@ actor RAW9PreviewRenderer {
                          globalToneMap: Double(filter.boostAmount),
                          noiseReduction: Double(filter.luminanceNoiseReductionAmount),
                          sharpness: Double(filter.sharpnessAmount),
-                         detailContrast: Double(filter.contrastAmount))
+                         detailContrast: Double(filter.contrastAmount),
+                         localToneMap: Double(filter.localToneMapAmount),
+                         highlightRecovery: filter.isHighlightRecoveryEnabled,
+                         colorNoiseReduction: Double(filter.colorNoiseReductionAmount),
+                         detail: Double(filter.detailAmount),
+                         moireReduction: Double(filter.moireReductionAmount),
+                         despeckle: Double(filter.despeckleAmount),
+                         lensCorrection: filter.isLensCorrectionEnabled,
+                         gamutMapping: filter.isGamutMappingEnabled,
+                         isLoaded: true,
+                         isLocalToneMapSupported: filter.isLocalToneMapSupported,
+                         isHighlightRecoverySupported: filter.isHighlightRecoverySupported,
+                         isColorNoiseReductionSupported: filter.isColorNoiseReductionSupported,
+                         isDetailSupported: filter.isDetailSupported,
+                         isMoireReductionSupported: filter.isMoireReductionSupported,
+                         isDespeckleSupported: filter.isDespeckleSupported,
+                         isLensCorrectionSupported: filter.isLensCorrectionSupported)
     }
 
     nonisolated static func previewScale(nativeSize: CGSize, maximumDimension: CGFloat?) -> Float {
@@ -287,6 +329,7 @@ actor RAW9PreviewRenderer {
         filter.luminanceNoiseReductionAmount = min(1, max(0, defaults.noise + Float(adjustments.noiseReduction)))
         filter.sharpnessAmount = min(1, max(0, defaults.sharpness + Float(adjustments.sharpness)))
         filter.contrastAmount = min(1, max(0, defaults.contrast + Float(adjustments.contrast)))
+        Self.applyDecoderOptions(to: filter, adjustments: adjustments, defaults: toneDefaults)
         // Finish the expensive RAW render on this actor. A deferred CGImage can
         // perform that work when SwiftUI draws it, blocking the main thread.
         guard var output = filter.outputImage else { throw CocoaError(.fileReadUnknown) }
@@ -307,6 +350,36 @@ actor RAW9PreviewRenderer {
         previews.insert(image, for: key, isReduced: lastPreviewIsReduced)
         Logger.process.debugMessageOnly("RAW 9 render completed: \(url.lastPathComponent), \(started.duration(to: .now)), cached bytes: \(previews.byteCount)")
         return image
+    }
+
+    /// The filter is reused across renders, so a nil adjustment restores the photo's default.
+    /// Unsupported properties are left untouched rather than set to values the decoder ignores.
+    private static func applyDecoderOptions(to filter: CIRAWFilter, adjustments: RAW9Adjustments, defaults: RAW9ToneDefaults) {
+        func amount(_ value: Double?, _ fallback: Double) -> Float {
+            Float(min(1, max(0, value ?? fallback)))
+        }
+        if defaults.isLocalToneMapSupported {
+            filter.localToneMapAmount = amount(adjustments.localToneMap, defaults.localToneMap)
+        }
+        if defaults.isHighlightRecoverySupported {
+            filter.isHighlightRecoveryEnabled = adjustments.highlightRecovery ?? defaults.highlightRecovery
+        }
+        if defaults.isColorNoiseReductionSupported {
+            filter.colorNoiseReductionAmount = amount(adjustments.colorNoiseReduction, defaults.colorNoiseReduction)
+        }
+        if defaults.isDetailSupported {
+            filter.detailAmount = amount(adjustments.detail, defaults.detail)
+        }
+        if defaults.isMoireReductionSupported {
+            filter.moireReductionAmount = amount(adjustments.moireReduction, defaults.moireReduction)
+        }
+        if defaults.isDespeckleSupported {
+            filter.despeckleAmount = amount(adjustments.despeckle, defaults.despeckle)
+        }
+        if defaults.isLensCorrectionSupported {
+            filter.isLensCorrectionEnabled = adjustments.lensCorrection ?? defaults.lensCorrection
+        }
+        filter.isGamutMappingEnabled = adjustments.gamutMapping ?? defaults.gamutMapping
     }
 
     nonisolated static func applyColorAdjustments(to image: CIImage, adjustments: RAW9Adjustments) -> CIImage {
@@ -449,6 +522,8 @@ actor RAW9SidecarStore {
             && (value.tint.map { $0.isFinite && (-150 ... 150).contains($0) } ?? true)
             && (value.shadowBoost.map { $0.isFinite && (0 ... 2).contains($0) } ?? true)
             && (value.globalToneMap.map { $0.isFinite && (0 ... 1).contains($0) } ?? true)
+            && [value.localToneMap, value.colorNoiseReduction, value.detail, value.moireReduction, value.despeckle]
+            .allSatisfy { $0.map { $0.isFinite && (0 ... 1).contains($0) } ?? true }
             && value.exposure.isFinite && (-5 ... 5).contains(value.exposure)
             && value.noiseReduction.isFinite && (-1 ... 1).contains(value.noiseReduction)
             && value.sharpness.isFinite && (-1 ... 1).contains(value.sharpness)

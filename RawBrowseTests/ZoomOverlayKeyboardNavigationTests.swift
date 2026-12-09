@@ -17,6 +17,26 @@ struct ZoomOverlayKeyboardNavigationTests {
         ) == .selectRAW)
     }
 
+    @Test
+    func `Backslash toggles the unedited RAW view`() {
+        #expect(ZoomOverlayKeyAction.resolve(
+            characters: "\\", keyCode: 42, navigationAxis: .horizontal,
+        ) == .toggleUneditedRAW)
+    }
+
+    @Test
+    func `Unedited RAW keeps crop and straightening only`() {
+        var edited = RAW9Adjustments(exposure: 1.2, temperature: 4200)
+        edited.crop = RAW9Crop(x: 0.1, y: 0.1, width: 0.5, height: 0.5)
+        edited.straightenAngle = 2
+        edited.highlightRecovery = true
+
+        var expected = RAW9Adjustments()
+        expected.crop = edited.crop
+        expected.straightenAngle = 2
+        #expect(ZoomModel.uneditedAdjustments(from: edited) == expected)
+    }
+
     @Test(arguments: ["p", "P"])
     func `P toggles the image-only preview`(characters: String) {
         let action = ZoomOverlayKeyAction.resolve(

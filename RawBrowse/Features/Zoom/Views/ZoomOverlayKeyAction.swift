@@ -12,6 +12,7 @@ nonisolated enum ZoomOverlayKeyAction: Equatable {
     case toggleMetadata
     case togglePreview
     case toggleFocusPoints
+    case toggleUneditedRAW
 
     nonisolated static func resolve(
         characters: String?,
@@ -37,37 +38,19 @@ nonisolated enum ZoomOverlayKeyAction: Equatable {
         }
     }
 
+    private nonisolated static let characterActions: [String: ZoomOverlayKeyAction] = [
+        "+": .zoomIn, "-": .zoomOut,
+        "j": .selectJPG, "J": .selectJPG,
+        "r": .selectRAW, "R": .selectRAW,
+        "s": .toggleSubjectOutline, "S": .toggleSubjectOutline,
+        "e": .toggleMetadata, "E": .toggleMetadata,
+        "p": .togglePreview, "P": .togglePreview,
+        "a": .toggleFocusPoints, "A": .toggleFocusPoints,
+        "x": .escape, "X": .escape,
+        "\\": .toggleUneditedRAW
+    ]
+
     private nonisolated static func action(for characters: String?) -> ZoomOverlayKeyAction? {
-        switch characters {
-        case "+":
-            .zoomIn
-
-        case "-":
-            .zoomOut
-
-        case "j", "J":
-            .selectJPG
-
-        case "r", "R":
-            .selectRAW
-
-        case "s", "S":
-            .toggleSubjectOutline
-
-        case "e", "E":
-            .toggleMetadata
-
-        case "p", "P":
-            .togglePreview
-
-        case "a", "A":
-            .toggleFocusPoints
-
-        case "x", "X":
-            .escape
-
-        default:
-            nil
-        }
+        characters.flatMap { characterActions[$0] }
     }
 }
