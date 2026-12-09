@@ -113,7 +113,7 @@ struct BrowserZoomOverlayView: View {
                                 .scaledToFit()
                                 .frame(width: geometry.size.width, height: geometry.size.height)
 
-                            if !isImageOnlyPreview, showSubjectOutline, !zoom.useDevelopedRAW || (raw9.raw9Adjustments.crop == nil && (raw9.raw9Adjustments.straightenAngle ?? 0) == 0), let subjectOutline {
+                            if !isImageOnlyPreview, showSubjectOutline, !zoom.useDevelopedRAW || (raw9.adjustment(\.crop) == nil && (raw9.adjustment(\.straightenAngle) ?? 0) == 0), let subjectOutline {
                                 Image(decorative: subjectOutline, scale: 1, orientation: .up)
                                     .resizable()
                                     .scaledToFit()
@@ -477,7 +477,9 @@ struct BrowserZoomOverlayView: View {
                 }
             }
             Divider()
-            rawEditingActions
+            // Reset reads every adjustment and the busy state; keep those reads
+            // out of the panel so a slider tick does not rebuild all sliders.
+            ObservationScope { rawEditingActions }
                 .frame(height: isRAWPanelCollapsed ? 0 : nil)
                 .clipped()
                 .opacity(isRAWPanelCollapsed ? 0 : 1)
@@ -852,16 +854,18 @@ struct BrowserZoomOverlayView: View {
     private var normalizedFocusPoint: CGPoint? {
         guard let focusPoint = zoom.zoomExifInfo?.focusPoint else { return nil }
         var point = CGPoint(x: CGFloat(focusPoint.normalizedX), y: CGFloat(focusPoint.normalizedY))
+        // Per-field reads: the image layer calls this, and slider edits to other
+        // adjustments must not rebuild it.
         if zoom.useDevelopedRAW, let image = zoom.zoomImage {
-            let crop = raw9.raw9Adjustments.crop
+            let crop = raw9.adjustment(\.crop)
             point = RAW9Straightening.displayedPoint(point, imageSize: CGSize(
                 width: Double(image.width) / (crop?.width ?? 1),
                 height: Double(image.height) / (crop?.height ?? 1),
-            ), degrees: raw9.raw9Adjustments.straightenAngle ?? 0)
+            ), degrees: raw9.adjustment(\.straightenAngle) ?? 0)
         }
         guard (0 ... 1).contains(point.x), (0 ... 1).contains(point.y) else { return nil }
         return BrowserZoomViewportMath.displayedFocusPoint(
-            point, crop: zoom.useDevelopedRAW ? raw9.raw9Adjustments.crop : nil,
+            point, crop: zoom.useDevelopedRAW ? raw9.adjustment(\.crop) : nil,
         )
     }
 

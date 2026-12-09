@@ -4,10 +4,23 @@ import Observation
 
 @Observable @MainActor
 final class RAW9EditingSession {
-    private var currentRAW9Adjustments = RAW9Adjustments()
+    /// Observation is managed by hand: readers of `raw9Adjustments` see every
+    /// change, while readers of `adjustment(_:)` see only their own field.
+    @ObservationIgnored private var currentRAW9Adjustments = RAW9Adjustments()
     var raw9Adjustments: RAW9Adjustments {
-        get { currentRAW9Adjustments }
+        get {
+            access(keyPath: \.raw9Adjustments)
+            return currentRAW9Adjustments
+        }
         set { setAdjustments(newValue, persist: true) }
+    }
+
+    /// One adjustment, observed on its own. A RAW slider that reads its value
+    /// here is rebuilt only when that value changes, not on every edit to
+    /// another slider.
+    func adjustment<Value>(_ field: KeyPath<RAW9Adjustments, Value>) -> Value {
+        access(keyPath: Self.observationPath(field))
+        return currentRAW9Adjustments[keyPath: field]
     }
 
     var copiedRAW9Adjustments: RAW9Adjustments?
@@ -115,7 +128,13 @@ final class RAW9EditingSession {
 
     private func setAdjustments(_ adjustments: RAW9Adjustments, persist: Bool) {
         guard currentRAW9Adjustments != adjustments else { return }
-        currentRAW9Adjustments = adjustments
+        let previous = currentRAW9Adjustments
+        withMutation(keyPath: \.raw9Adjustments) {
+            currentRAW9Adjustments = adjustments
+        }
+        for field in Self.observedFields {
+            field.notifyIfChanged(self, previous, adjustments)
+        }
         if persist, let url = raw9AdjustmentURL {
             // User edits, including edits back to defaults, supersede a pending read.
             raw9LoadedSidecarURL = url
@@ -205,4 +224,53 @@ final class RAW9EditingSession {
         defer { withExtendedLifetime(access) {} }
         return try await raw9Renderer.whiteBalance(url: url, normalizedPoint: normalizedPoint)
     }
+}
+
+// MARK: - Per-field observation
+
+extension RAW9EditingSession {
+    struct ObservedField {
+        /// The RAW9Adjustments property name, used to check the list is complete.
+        let name: String
+        let notifyIfChanged: @MainActor (RAW9EditingSession, RAW9Adjustments, RAW9Adjustments) -> Void
+    }
+
+    static func observationPath<Value>(
+        _ field: KeyPath<RAW9Adjustments, Value>,
+    ) -> KeyPath<RAW9EditingSession, Value> {
+        (\RAW9EditingSession.raw9Adjustments).appending(path: field)
+    }
+
+    private static func field(_ name: String, _ path: KeyPath<RAW9Adjustments, some Equatable>) -> ObservedField {
+        ObservedField(name: name) { session, previous, current in
+            if previous[keyPath: path] != current[keyPath: path] {
+                session.withMutation(keyPath: observationPath(path)) {}
+            }
+        }
+    }
+
+    /// Every RAW9Adjustments property. A test checks this matches the struct.
+    static let observedFields: [ObservedField] = [
+        field("exposure", \.exposure),
+        field("noiseReduction", \.noiseReduction),
+        field("sharpness", \.sharpness),
+        field("contrast", \.contrast),
+        field("temperature", \.temperature),
+        field("tint", \.tint),
+        field("crop", \.crop),
+        field("straightenAngle", \.straightenAngle),
+        field("shadowBoost", \.shadowBoost),
+        field("globalToneMap", \.globalToneMap),
+        field("overallContrast", \.overallContrast),
+        field("saturation", \.saturation),
+        field("vibrance", \.vibrance),
+        field("localToneMap", \.localToneMap),
+        field("highlightRecovery", \.highlightRecovery),
+        field("colorNoiseReduction", \.colorNoiseReduction),
+        field("detail", \.detail),
+        field("moireReduction", \.moireReduction),
+        field("despeckle", \.despeckle),
+        field("lensCorrection", \.lensCorrection),
+        field("gamutMapping", \.gamutMapping)
+    ]
 }
