@@ -461,7 +461,7 @@ Disk caches use `DiskCachePolicy`: it records each file's size, uses the file's 
 3. In **JPG** mode, loads the preview (see [8.3](#83-preview-path)).
 4. In **RAW 9** mode, restores the adjustments sidecar and renders through `RAW9PreviewRenderer` at the display's size. Zooming in switches to native-resolution rendering (`updateRAWPreviewViewport`).
 
-`BrowserZoomOverlayView` draws the image with pan and zoom, the focus point, the histogram (RawCullCore's `HistogramCalculator` via `BrowserHistogramCalculator`) and the metadata panel. XMP ratings and rejects are read only. RawBrowse never writes XMP.
+`BrowserZoomOverlayView` draws the image with pan and zoom, the focus point, the histogram (RawCullCore's `HistogramCalculator` via `BrowserHistogramCalculator`) and the metadata panel. `BrowserHistogramCalculator.clipping(from:)` counts clipped pixels in the same bounded sample: a highlight when any channel is 255, a shadow when all channels are 0. `BrowserHistogramClipping` flags a warning at 0.05 % or more, and `BrowserHistogramView` shows it as a marker in each top corner. XMP ratings and rejects are read only. RawBrowse never writes XMP.
 
 ## 11. RAW 9 editing and export
 
@@ -477,7 +477,9 @@ flowchart LR
 ```
 
 - **Support check**: `RAW9Support.isSupported(for:)` asks Core Image whether a `CIRAWFilter` with decoder version 9 can open the file.
-- **Adjustments**: `RAW9Adjustments` holds white balance, exposure, noise reduction, sharpness, detail contrast, contrast, saturation, vibrance, shadows, tone, straightening and crop.
+- **Adjustments**: `RAW9Adjustments` holds white balance, exposure, noise reduction, sharpness, detail contrast, contrast, saturation, vibrance, shadows, tone, straightening and crop. It also holds optional decoder options: local tone map, highlight recovery, color noise reduction, detail, moiré reduction, despeckle, lens correction and gamut mapping. `nil` keeps the photo's decoder default, so older sidecars load unchanged.
+- **Decoder defaults and support**: `RAW9ToneDefaults` carries each photo's decoder defaults and the `CIRAWFilter` `is…Supported` flags (`isLoaded` is false until read). The renderer sets an option only when the decoder supports it, and restores the default when the adjustment is `nil`, since the filter is reused. `RAWAdjustmentControls` dims unsupported controls with a note.
+- **Edited / Unedited**: `ZoomModel.setShowsUneditedRAW(_:)` renders `ZoomModel.uneditedAdjustments(from:)`: defaults plus the current crop and straightening. `ZoomModel` keeps the latest edited and unedited fit-size renders (not native-size ones) so switching is instant, because the renderer's cache keeps one adjustment version per photo. The view turns the compare off on any adjustment change, and `openZoom` turns it off for each photo. Key: `\` (`ZoomOverlayKeyAction.toggleUneditedRAW`).
 - **Session**: `RAW9EditingSession` keeps one current set of adjustments, a copy/paste buffer and pending saves per file. It tracks unsaved revisions and failed saves, and offers a retry.
 - **Sidecars**: `RAW9SidecarStore` writes `<original filename>.rawcull-raw9.json` next to the photo (format version 1), validates values on load, and never modifies the RAW file.
 - **Rendering**: `RAW9PreviewRenderer.zoom` reuses its `CIRAWFilter` and a small cache of rendered previews. Previews render at the display size in 8-bit or 16-bit (**Settings › Images**). Exports always render at full resolution.

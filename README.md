@@ -72,6 +72,7 @@ This is why RawBrowse asks once for your home folder and for each disk, instead 
 
 - **Grid**: thumbnails for every supported file in the selected folder. Select with click, ⌘-click and ⇧-click, or the arrow keys.
 - **Zoom**: press Return to open the selected photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A).
+- **Clipping warnings**: markers in the histogram's top corners light up when shadows (blue, left) or highlights (red, right) are clipped, and show the share of clipped pixels. A highlight counts as clipped when any color channel is at full white; a shadow when all channels are black. Clipping below 0.05 % of the image, such as a catchlight, is ignored.
 - **Metadata**: camera, lens, exposure, ISO, dimensions and focus point.
 - **Ratings**: star ratings and rejects written by other editors are shown read-only, from `IMG.xmp` or `IMG.ARW.xmp` sidecars and from XMP embedded in JPEG, TIFF and DNG. RawBrowse never writes XMP.
 - **JPEG sidecars**: when a RAW file has a matching `.jpg` next to it, that JPEG is used for the full preview.
@@ -85,7 +86,17 @@ Thumbnails and previews are cached in memory and on disk for speed. **Settings �
 
 In zoom view, switch from **JPG** to **RAW 9** when Apple's RAW decoder supports the camera. Adjust white balance, exposure, noise reduction, sharpness, detail contrast, contrast, saturation, vibrance, shadows and tone, straighten, or crop. Copy and paste adjustments between photos.
 
-- Exposure spans −5 to +5 stops. Noise reduction and detail contrast use the decoder's range around each photo's default. Sharpness runs from 0 to 1. Contrast and saturation run from 0 to 2 (neutral at 1); vibrance from −1 to +1 (neutral at 0).
+The panel also has the decoder's own controls:
+
+- **Light**: local tone map and highlight recovery.
+- **Detail**: color noise reduction, and under **More detail**, detail, moiré reduction and despeckle.
+- **RAW options**: lens correction and gamut mapping.
+
+These start at the decoder's default for each photo. Controls that Apple's RAW 9 decoder does not support for a photo are dimmed with a note, for example "Unavailable with RAW 9" or "Automatic with RAW 9".
+
+**Edited / Unedited**: press `\` or click the eye button in the bottom bar to compare your adjustments with the unedited RAW 9 image. Crop and straightening stay in place so both views line up. Moving a slider or opening another photo returns to the edited view.
+
+- Exposure spans −5 to +5 stops. Noise reduction and detail contrast use the decoder's range around each photo's default. Sharpness, local tone map, color noise, detail, moiré reduction and despeckle run from 0 to 1. Contrast and saturation run from 0 to 2 (neutral at 1); vibrance from −1 to +1 (neutral at 0).
 - Previews render at your display's resolution; zooming in renders at full resolution. **Settings › Images** chooses 8-bit or 16-bit previews.
 - Adjustments are saved automatically next to the original as `<original filename>.rawcull-raw9.json`. The RAW file itself never changes.
 - **Export** writes any format ImageIO supports on your Mac, plus 10-bit HEIF and OpenEXR, always at full resolution. Exports keep EXIF, camera, lens and GPS data where the format allows, update dimensions and orientation, and leave out proprietary MakerNotes. Exports run in a queue and keep going when you move to another photo or close zoom.
@@ -156,6 +167,7 @@ To compare frames yourself, press Return to open zoom, press S to show the subje
 | Zoom | E | Histogram and EXIF |
 | Zoom | A | Autofocus point |
 | Zoom | S | Subject outline from Find Sharpest |
+| Zoom (RAW 9) | `\` | Edited / unedited |
 | Zoom | + / − | Zoom in / out |
 | Zoom | Esc | Close zoom |
 
