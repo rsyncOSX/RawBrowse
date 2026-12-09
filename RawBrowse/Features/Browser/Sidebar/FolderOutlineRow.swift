@@ -96,7 +96,7 @@ struct FolderOutlineRow: View {
     }
 
     private var indexBadge: SidebarIndexBadge {
-        let url = folder.url.standardizedFileURL
+        let url = folder.url.cachedStandardizedFileURL
         let owner = CLIPIndexScope.owner(of: url, root: catalog.outermostRootURL(containing: url)) {
             catalog.indexedFolderURLs.contains($0)
         }

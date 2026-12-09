@@ -11,8 +11,8 @@ nonisolated enum CLIPIndexScope {
         root: URL?,
         hasIndex: (URL) -> Bool = CLIPIndexPaths.containsIndex(in:),
     ) -> URL? {
-        let folder = folder.standardizedFileURL
-        guard let root = root?.standardizedFileURL, folder.isEqualOrDescendant(of: root) else {
+        let folder = folder.cachedStandardizedFileURL
+        guard let root = root?.cachedStandardizedFileURL, folder.isEqualOrDescendant(of: root) else {
             return hasIndex(folder) ? folder : nil
         }
         var current = folder
@@ -21,7 +21,7 @@ nonisolated enum CLIPIndexScope {
                 return current
             }
             guard current != root else { return nil }
-            let parent = current.deletingLastPathComponent().standardizedFileURL
+            let parent = current.deletingLastPathComponent().cachedStandardizedFileURL
             guard parent != current, parent.isEqualOrDescendant(of: root) else { return nil }
             current = parent
         }

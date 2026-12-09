@@ -128,7 +128,7 @@ final class CLIPFeatureModel {
 
     /// Validated status of the index stored in `directory`, if checked.
     func indexStatus(for directory: URL) -> CLIPIndexStatus? {
-        indexStatuses[directory.standardizedFileURL]
+        indexStatuses[directory.cachedStandardizedFileURL]
     }
 
     var canIndexSelectedFolder: Bool {

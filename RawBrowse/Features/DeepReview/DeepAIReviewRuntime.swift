@@ -59,29 +59,32 @@ final class DeepAIReviewRuntime {
         }
 
         let standardizedURL = url.standardizedFileURL
-        let capability = CoreAISAM3Provider.factory.capability(in: [standardizedURL])
-        switch capability {
-        case let .available(resource):
-            do {
-                let provider = try CoreAISAM3Provider.factory.makeProvider(from: resource)
-                let availability = RawBrowseAICapabilityStatus.available(location: resource.bundleURL)
-                install(
-                    provider: provider,
-                    controller: controller,
-                    availability: availability,
-                )
-                return availability
-            } catch {
-                let availability = RawBrowseAICapabilityStatus.invalid(
-                    location: standardizedURL,
-                    reason: String(describing: error),
-                )
-                installUnavailable(
-                    controller: controller,
-                    availability: availability,
-                )
-                return availability
-            }
+        let load = await Self.loadSAM3(at: standardizedURL)
+        // A newer activation cancels this one while it loads. Installing now
+        // could replace the newer model with this older one.
+        guard !Task.isCancelled else {
+            return .checking(expectedLocations: [standardizedURL])
+        }
+        switch load {
+        case let .loaded(provider, location):
+            let availability = RawBrowseAICapabilityStatus.available(location: location)
+            install(
+                provider: provider,
+                controller: controller,
+                availability: availability,
+            )
+            return availability
+
+        case let .failedToLoad(reason):
+            let availability = RawBrowseAICapabilityStatus.invalid(
+                location: standardizedURL,
+                reason: reason,
+            )
+            installUnavailable(
+                controller: controller,
+                availability: availability,
+            )
+            return availability
 
         case .missing:
             let availability = RawBrowseAICapabilityStatus.missing(
@@ -100,6 +103,35 @@ final class DeepAIReviewRuntime {
                 availability: availability,
             )
             return availability
+        }
+    }
+
+    private nonisolated enum SAM3Load: Sendable {
+        case loaded(CoreAISAM3Provider, location: URL)
+        case failedToLoad(reason: String)
+        case missing
+        case invalid(location: URL, reason: String)
+    }
+
+    /// Validates and loads the SAM3 bundle off the main actor. Validation
+    /// SHA-256-hashes every file in the bundle and loading builds the model;
+    /// together they blocked the main thread for about 1.7 s at launch.
+    @concurrent
+    private nonisolated static func loadSAM3(at url: URL) async -> SAM3Load {
+        switch CoreAISAM3Provider.factory.capability(in: [url]) {
+        case let .available(resource):
+            do {
+                let provider = try CoreAISAM3Provider.factory.makeProvider(from: resource)
+                return .loaded(provider, location: resource.bundleURL)
+            } catch {
+                return .failedToLoad(reason: String(describing: error))
+            }
+
+        case .missing:
+            return .missing
+
+        case let .invalid(url, reason):
+            return .invalid(location: url, reason: reason)
         }
     }
 

@@ -36,8 +36,9 @@ final class CatalogAccess {
     }
 
     func lease(for url: URL) -> CatalogAccessLease? {
-        let url = url.standardizedFileURL
-        return sessions.values
+        // isEqualOrDescendant standardizes both URLs; standardizing here too
+        // cost an extra stat on the main thread for every image lookup.
+        sessions.values
             .filter { url.isEqualOrDescendant(of: $0.url) }
             .max { $0.url.pathComponents.count < $1.url.pathComponents.count }
     }

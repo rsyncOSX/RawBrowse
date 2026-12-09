@@ -32,11 +32,11 @@ nonisolated enum SidebarIndexState {
         ownerStatus: CLIPIndexStatus?,
         indexingDirectory: URL?,
     ) -> SidebarIndexBadge {
-        let folder = folder.standardizedFileURL
-        if indexingDirectory?.standardizedFileURL == folder {
+        let folder = folder.cachedStandardizedFileURL
+        if indexingDirectory?.cachedStandardizedFileURL == folder {
             return .indexing
         }
-        if let owner = owner?.standardizedFileURL {
+        if let owner = owner?.cachedStandardizedFileURL {
             return owner == folder ? .ownIndex(health(ownerStatus)) : .inherited(owner: owner)
         }
         return isRootCatalog ? .notIndexed : .hidden
@@ -53,8 +53,8 @@ nonisolated enum SidebarIndexState {
 
     /// `folder` as a path from its top-level catalog, such as "Photos 2026 › Birds".
     static func displayPath(of folder: URL, root: URL?) -> String {
-        let components = folder.standardizedFileURL.pathComponents
-        guard let root = root?.standardizedFileURL, folder.isEqualOrDescendant(of: root) else {
+        let components = folder.cachedStandardizedFileURL.pathComponents
+        guard let root = root?.cachedStandardizedFileURL, folder.isEqualOrDescendant(of: root) else {
             return folder.lastPathComponent
         }
         let start = max(0, root.pathComponents.count - 1)

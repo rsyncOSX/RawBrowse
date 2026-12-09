@@ -112,12 +112,12 @@ final class CatalogStore {
 
     /// Remembered folders the user added, shown under Favorites.
     var favoriteFolders: [BrowserFolderItem] {
-        rootFolders.filter { !grantURLs.contains($0.url.standardizedFileURL) }
+        rootFolders.filter { !grantURLs.contains($0.url.cachedStandardizedFileURL) }
     }
 
     func isFavorite(_ folder: BrowserFolderItem) -> Bool {
-        let url = folder.url.standardizedFileURL
-        return rootFolders.contains { $0.url.standardizedFileURL == url } && !grantURLs.contains(url)
+        let url = folder.url.cachedStandardizedFileURL
+        return rootFolders.contains { $0.url.cachedStandardizedFileURL == url } && !grantURLs.contains(url)
     }
 
     /// The folder shown for a location: its granted root when access exists.
@@ -126,14 +126,14 @@ final class CatalogStore {
     }
 
     func location(for folder: BrowserFolderItem) -> SidebarLocation? {
-        let url = folder.url.standardizedFileURL
+        let url = folder.url.cachedStandardizedFileURL
         return locations.first { $0.url == url }
     }
 
     /// Whether a remembered grant covers `url`, so it can be listed.
     func isAccessible(_ url: URL) -> Bool {
-        let url = url.standardizedFileURL
-        return rootFolders.contains { url.isEqualOrDescendant(of: $0.url.standardizedFileURL) }
+        let url = url.cachedStandardizedFileURL
+        return rootFolders.contains { url.isEqualOrDescendant(of: $0.url.cachedStandardizedFileURL) }
     }
 
     /// Re-reads Home and the mounted disks, for example after a disk mounts.
@@ -151,9 +151,9 @@ final class CatalogStore {
     /// Outermost favorite containing `folderURL`: the suggested folder to
     /// index when nothing covers it. Location grants such as Home are skipped.
     func favoriteRootURL(containing folderURL: URL) -> URL? {
-        let url = folderURL.standardizedFileURL
+        let url = folderURL.cachedStandardizedFileURL
         return favoriteFolders
-            .map(\.url.standardizedFileURL)
+            .map(\.url.cachedStandardizedFileURL)
             .filter { url.isEqualOrDescendant(of: $0) }
             .min { $0.pathComponents.count < $1.pathComponents.count }
     }
@@ -161,9 +161,9 @@ final class CatalogStore {
     /// Outermost remembered catalog containing `folderURL`. An index in an outer
     /// catalog also covers catalogs nested inside it.
     func outermostRootURL(containing folderURL: URL) -> URL? {
-        let url = folderURL.standardizedFileURL
+        let url = folderURL.cachedStandardizedFileURL
         return rootFolders
-            .map(\.url.standardizedFileURL)
+            .map(\.url.cachedStandardizedFileURL)
             .filter { url.isEqualOrDescendant(of: $0) }
             .min { $0.pathComponents.count < $1.pathComponents.count }
     }
