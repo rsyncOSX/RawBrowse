@@ -21,6 +21,53 @@ private actor BrowserDetectedFaceLoader {
     static let shared = BrowserDetectedFaceLoader()
     private let analyzer = FaceEvidenceAnalyzer()
 
+    /// The preview and face evidence from the latest loads, keyed by URL, so eye state measures
+    /// the same faces on the same preview without a second decode or face pass.
+    private var recent: [URL: (revision: String, preview: CGImage, evidence: FaceEvidenceResult)] = [:]
+    private var recentOrder: [URL] = []
+    private static let recentLimit = 16
+
+    /// Eye state for the face strip (Features/EyeState), ported from RawCull. RawBrowse has no
+    /// Qwen, so it comes from the eye contours alone.
+    static let eyeStateLoader = EyeStateLoader(sources: EyeStateSources(
+        revision: { ImageSourceFingerprint.key(for: $0) },
+        preview: { url in try await BrowserDetectedFaceLoader.shared.analyzed(url).preview },
+        faceEvidence: { url in try await BrowserDetectedFaceLoader.shared.analyzed(url).evidence },
+    ))
+
+    /// Eye states for every detected face in `url`, cache-first.
+    func eyeStates(for url: URL) async throws -> EyeStateResult {
+        let access = await CatalogAccess.shared.lease(for: url)
+        defer { withExtendedLifetime(access) {} }
+        return try await Self.eyeStateLoader.eyeStates(for: url)
+    }
+
+    /// The preview and face evidence for `url`: the ones `load` measured when the file is
+    /// unchanged, otherwise measured again.
+    private func analyzed(_ url: URL) async throws -> (preview: CGImage, evidence: FaceEvidenceResult) {
+        let revision = ImageSourceFingerprint.key(for: url)
+        if let entry = recent[url], entry.revision == revision {
+            return (entry.preview, entry.evidence)
+        }
+        guard let preview = await BrowserImageLoader.shared.previewImage(for: url, maxPixelSize: 2048) else {
+            throw CloseUpRenderError.unavailable
+        }
+        try Task.checkCancellation()
+        let evidence = try await analyzer.analyze(preview)
+        guard ImageSourceFingerprint.key(for: url) == revision else { throw CloseUpRenderError.sourceChanged }
+        remember(url, revision: revision, preview: preview, evidence: evidence)
+        return (preview, evidence)
+    }
+
+    private func remember(_ url: URL, revision: String, preview: CGImage, evidence: FaceEvidenceResult) {
+        recent[url] = (revision, preview, evidence)
+        recentOrder.removeAll { $0 == url }
+        recentOrder.append(url)
+        while recentOrder.count > Self.recentLimit {
+            recent[recentOrder.removeFirst()] = nil
+        }
+    }
+
     func load(_ url: URL) async throws -> (faces: [BrowserDetectedCrop], animals: [BrowserDetectedCrop]?, status: BrowserFaceStatus) {
         let access = await CatalogAccess.shared.lease(for: url)
         defer { withExtendedLifetime(access) {} }
@@ -39,6 +86,9 @@ private actor BrowserDetectedFaceLoader {
         try Task.checkCancellation()
         guard ImageSourceFingerprint.key(for: url) == revision else {
             throw CloseUpRenderError.sourceChanged
+        }
+        if let result {
+            remember(url, revision: revision, preview: preview, evidence: result)
         }
         let faces: [BrowserDetectedCrop] = (result?.faces ?? []).compactMap { face in
             let target = DetectedFaceCloseUp(id: face.id, normalizedBounds: face.normalizedBounds,
@@ -83,7 +133,15 @@ private struct BrowserDetectedFacesView: View {
         case unavailable
     }
 
+    /// Eye state loads after the crops are shown.
+    private enum EyeStates {
+        case loading
+        case loaded(EyeStateResult)
+        case unavailable
+    }
+
     @State private var state = State.loading
+    @State private var eyes = EyeStates.loading
     @State private var retry = 0
 
     var body: some View {
@@ -128,14 +186,25 @@ private struct BrowserDetectedFacesView: View {
         }
         .task(id: retry) {
             state = .loading
+            eyes = .loading
             do {
                 try await Task.sleep(for: .milliseconds(150))
                 let detections = try await BrowserDetectedFaceLoader.shared.load(url)
                 try Task.checkCancellation()
                 state = .loaded(faces: detections.faces, animals: detections.animals, status: detections.status)
+                guard !detections.faces.isEmpty else { return }
             } catch {
                 guard !Task.isCancelled else { return }
                 state = .unavailable
+                return
+            }
+            do {
+                let result = try await BrowserDetectedFaceLoader.shared.eyeStates(for: url)
+                try Task.checkCancellation()
+                eyes = .loaded(result)
+            } catch {
+                guard !Task.isCancelled else { return }
+                eyes = .unavailable
             }
         }
     }
@@ -156,6 +225,12 @@ private struct BrowserDetectedFacesView: View {
                 Text(label)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+            } else {
+                switch eyes {
+                case .loading: EyeStateBadge(face: nil)
+                case let .loaded(result): EyeStateBadge(face: result.face(detection.id))
+                case .unavailable: EmptyView()
+                }
             }
         }
     }
