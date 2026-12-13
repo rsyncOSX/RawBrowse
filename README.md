@@ -15,6 +15,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## Contents
 
+- [What's new in 1.2.1](#whats-new-in-121)
 - [What's new in 1.2.0](#whats-new-in-120)
 - [Requirements](#requirements)
 - [Getting started](#getting-started)
@@ -29,6 +30,14 @@ RawBrowse never changes your original photos and never uploads them.
 - [Documentation](#documentation)
 - [Swift package dependencies](#swift-package-dependencies)
 - [Project layout](#project-layout)
+
+## What's new in 1.2.1
+
+### Eye state in Close-ups
+
+- **Open or closed eyes**: each detected face in the Close-ups panel now shows whether its eyes look open, closed or unclear. Hover the badge to see the measurement for each eye. See [Browsing and viewing](#browsing-and-viewing).
+- Eye state is measured from Vision's eye contours on the same preview the faces were found in, using the thresholds RawCull uses. A face counts as closed if either eye is closed. Very small eyes and faces turned away are reported as unclear.
+- Results are cached on disk, so a photo is measured only once until it changes.
 
 ## What's new in 1.2.0
 
@@ -98,7 +107,7 @@ This is why RawBrowse asks once for your home folder and for each disk, instead 
 - **Ratings**: star ratings and rejects written by other editors are shown read-only, from `IMG.xmp` or `IMG.ARW.xmp` sidecars and from XMP embedded in JPEG, TIFF and DNG. RawBrowse never writes XMP.
 - **JPEG sidecars**: when a RAW file has a matching `.jpg` next to it, that JPEG is used for the full preview.
 - **Copy**: **Edit › Copy** (⌘C) copies the selected originals (or the photo shown in zoom) so you can paste them in Finder.
-- **Close-ups**: inspect manual close-ups, detected faces and animal landmarks across the selected photos.
+- **Close-ups**: inspect manual close-ups, detected faces and animal landmarks across the selected photos. Each detected face shows whether its eyes look open (green), closed (red) or unclear.
 - **Refresh**: **Workspace › Refresh Folder** (⇧⌘R) rescans the folder after changes on disk.
 
 Thumbnails and previews are cached in memory and on disk for speed. **Settings › Memory** and **Settings › Cache** control the cache sizes and let you clear them.
@@ -198,7 +207,7 @@ To compare frames yourself, press Return to open zoom, press S to show the subje
 |---|---|
 | Settings, favorites and folder access | `~/Library/Containers/no.blogspot.RawBrowse/Data/Library/Application Support/RawBrowse/` |
 | AI models | Same folder, under `AI-models/` |
-| Thumbnail, preview and mask caches | `~/Library/Containers/no.blogspot.RawBrowse/Data/Library/Caches/RawBrowse/` |
+| Thumbnail, preview, mask and eye-state caches | `~/Library/Containers/no.blogspot.RawBrowse/Data/Library/Caches/RawBrowse/` |
 | CLIP indexes | A hidden `.clipbench` folder inside each indexed folder |
 | RAW 9 adjustments | `<photo>.rawcull-raw9.json` next to each edited photo |
 | Exports | Wherever you save them |
@@ -284,7 +293,7 @@ Packages are pinned to exact versions in the Xcode project. Resolved revisions a
 |---|---:|---|
 | [RawParserKit](https://github.com/rsyncOSX/RawParserKit) | 1.3.3 | RAW formats, thumbnails, embedded previews, metadata and focus points |
 | [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) | 3.1.0 | Core AI CLIP and SAM 3, embeddings, subject masks and workflow contracts |
-| [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.2 | Sharpness measurement for Find Sharpest |
+| [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.3 | Sharpness measurement for Find Sharpest; face evidence for eye state |
 | [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.5 | Close-ups, detected faces and animal landmarks |
 | [RawCullCore](https://github.com/rsyncOSX/RawCullCore) | 1.1.5 | Luminance histogram |
 
@@ -308,7 +317,7 @@ These packages are pulled in indirectly through PhotoAIKit:
 | Path | Contents |
 |---|---|
 | `RawBrowse/Main` | App entry point, menus, quit handling and the composition root |
-| `RawBrowse/Features` | One folder per feature (Browser, Zoom, RAW9, CLIP, DeepReview, CloseUps, ModelDownloads, Settings, About), each with its model and views |
+| `RawBrowse/Features` | One folder per feature (Browser, Zoom, RAW9, CLIP, DeepReview, CloseUps, EyeState, ModelDownloads, Settings, About), each with its model and views |
 | `RawBrowse/Infrastructure` | Image loading and caches, folder access, concurrency helpers, logging |
 | `RawBrowse/Resources` | Bundled, checksum-verified model licences |
 | `RawBrowseTests` | Swift Testing suites |
