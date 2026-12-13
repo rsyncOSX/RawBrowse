@@ -2,7 +2,7 @@
 
 This document explains how RawBrowse works internally: how the app is put together, who owns which state, how a folder becomes a grid of thumbnails, how CLIP search and SAM 3 Deep Review run, and where everything is stored. It is written for developers who want to change the app. File paths are relative to the repository root.
 
-Last reviewed for version 1.2.0 (December 2026).
+Last reviewed for version 1.2.1 (December 2026).
 
 ## Contents
 
@@ -101,6 +101,7 @@ Everything runs on the Mac. The only network access is the optional download of 
 | `RawBrowse/Features/CLIP` | CLIP model loading, index files, index scope, indexing, semantic and similarity search. |
 | `RawBrowse/Features/DeepReview` | SAM 3 Deep Review (Find Sharpest): runtime, controller, pipeline, sharpness and subject-detail scoring, verdicts and the thumbnail badge. |
 | `RawBrowse/Features/CloseUps` | Adapters between the browser and PhotoEvidenceKit's close-up, face and landmark views. |
+| `RawBrowse/Features/EyeState` | Eye state (open, closed, unclear) for detected faces, ported from RawCull: analyzer, thresholds, loader, disk cache and badge. |
 | `RawBrowse/Features/ModelDownloads` | Model catalog, GitHub manifest download service, licence acceptance, download UI. |
 | `RawBrowse/Features/Settings` | `BrowserSettings`, persistence, memory diagnostics and the Settings tabs. |
 | `RawBrowse/Features/About` | About window. |
@@ -451,8 +452,9 @@ Zoom asks `BrowserImageLoader.previewImage(for:maxPixelSize:)`:
 | `FullSizeJPGDiskCache` | actor | Embedded RAW previews and developed RAW JPEGs | hash of fingerprint + variant | 8 GB | `~/Library/Caches/RawBrowse/FullsizeJPGs` |
 | `RAW9RenderedPreviewCache` | struct in `RAW9PreviewRenderer` | Rendered RAW 9 previews | URL, file size and date, adjustments, size, bit depth | byte limit | memory |
 | Subject masks | PhotoAIStorage stores | SAM 3 masks | image + prompt + model | n/a | memory and `~/Library/Caches/RawBrowse/SubjectMasks-v2` |
+| `EyeStateCache` | struct | Eye-state results (JSON) | SHA-256 of the file URL; record checked against a signature | records unused for 30 days are pruned | `~/Library/Caches/RawBrowse/EyeState` |
 
-Disk caches use `DiskCachePolicy`: it records each file's size, uses the file's modification date as its last-use time (so recency survives restarts) and evicts the least recently used files when the total exceeds the limit. **Settings › Cache** shows the sizes and clears them; **Settings › Memory** sets the memory limits.
+Disk caches use `DiskCachePolicy`: it records each file's size, uses the file's modification date as its last-use time (so recency survives restarts) and evicts the least recently used files when the total exceeds the limit. **Settings › Cache** shows the sizes and clears them; **Settings › Memory** sets the memory limits. The eye-state cache is not managed by `DiskCachePolicy` or Settings › Cache: its records are small and the loader prunes them itself (see [14.1](#141-eye-state)).
 
 ## 10. Selection and Zoom
 
@@ -664,6 +666,29 @@ The close-ups panel (toolbar **Close-ups**) shows manual close-up regions, detec
 
 The package never reads the browser's environment directly.
 
+Detected faces and animal landmarks are loaded by `BrowserDetectedFacesView.swift`. Its `BrowserDetectedFaceLoader` actor decodes a 2048 px preview through `BrowserImageLoader`, runs PhotoAnalysisKit's `FaceEvidenceAnalyzer` and `AnimalCloseUpDetector` (both through `VisionRequestGate.shared`), and checks `ImageSourceFingerprint` before and after so a file that changes mid-load is rejected.
+
+### 14.1 Eye state
+
+Each human face crop carries an `EyeStateBadge`: open (green), closed (red) or unclear. The code in `Features/EyeState` is a port of RawCull's `Intelligence/EyeState` and keeps its result and cache formats.
+
+```mermaid
+flowchart LR
+    V["BrowserDetectedFacesView"] -->|"after crops show"| L["BrowserDetectedFaceLoader.eyeStates"]
+    L --> ES["EyeStateLoader"]
+    ES -->|"hit"| C["EyeStateCache"]
+    ES -->|"miss"| A["EyeStateAnalyzer"]
+    A --> VG["VisionRequestGate<br/>VNDetectFaceLandmarksRequest"]
+    ES -.->|"preview + face evidence"| R["recent loads<br/>(16, by URL + fingerprint)"]
+```
+
+- **Measurement**: `EyeStateAnalyzer` runs `VNDetectFaceLandmarksRequest` on the same preview the faces were found in, with the known face boxes as input, and matches results back by overlap so face IDs survive reordering. `EyeGeometry` measures each eye contour along its longest axis, so the aperture (opening ÷ width) doesn't depend on head roll.
+- **Classification**: `EyeStateThresholds.initial` (version 2, calibrated in RawCull) calls an eye closed below 0.13 and open from 0.17; between them, or when the eye is under 8 px wide or the head is turned more than 0.6 rad, it is unknown with a reason. A face is closed if either eye is closed, otherwise open if either is open (`EyeStatePolicy`).
+- **No Qwen**: RawCull can also ask its installed Qwen model about an eye-line crop (`EyeStateModel`). RawBrowse has no Qwen, so `EyeStateSources.model` is always nil and results are contour-only. `EyeStateModel` is kept so the result format and tests match RawCull.
+- **Sources**: `BrowserDetectedFaceLoader.eyeStateLoader` supplies `ImageSourceFingerprint.key` as the revision, and the preview and face evidence from the loader's last 16 loads (`recent`). An entry is reused only while the fingerprint matches; otherwise the preview is decoded and faces detected again. This avoids a second decode and face pass for every badge.
+- **Cache**: `EyeStateCache` writes one JSON record per file under `Caches/RawBrowse/EyeState`. A record is used only when its signature (source revision, algorithm version, thresholds, landmarks revision, OS version, model) and the face detector revision and preview size all match. The loader prunes records unused for 30 days at most once a day. A result is not cached if the file changed during analysis.
+- **UI**: the view loads eye state after the crops appear, holds a catalog access lease while loading, and hides the badges if eye state fails. Frames without faces never decode a preview for eye state.
+
 ## 15. AI model downloads
 
 ```mermaid
@@ -719,6 +744,7 @@ Everything RawBrowse writes:
 | AI models | `Application Support/RawBrowse/AI-models/<id>/` |
 | Thumbnail and preview caches | `Caches/RawBrowse/Thumbnails`, `Caches/RawBrowse/FullsizeJPGs` |
 | SAM 3 masks | `Caches/RawBrowse/SubjectMasks-v2` |
+| Eye states | `Caches/RawBrowse/EyeState` |
 | CLIP indexes | `<folder>/.clipbench/` next to the photos |
 | RAW 9 adjustments | `<photo>.rawcull-raw9.json` next to the photo |
 | Exports | Where the user chooses |
@@ -752,7 +778,7 @@ Models take their dependencies as closures with production defaults, so tests ca
 | `BrowserImageLoader` | `fullSizeCache`, `extractPreview` |
 | Disk caches | `cacheDirectory`, `maximumBytes` |
 
-Main suites: catalog persistence and sidebar locations; sidebar keyboard navigation; feature ownership and cancellation (`FeatureOwnershipTests`, `ConcurrencyOwnershipTests`); thumbnails and caches; CLIP (`CLIPFeatureTests`, `CLIPIndexScopeTests`, `CLIPIndexAbsorptionTests`, `CLIPIndexListTests`, `SidebarIndexStateTests`); Deep Review scoring and Find Sharpest verdicts (`DeepAIReviewVerdictTests`); RAW 9 sidecars, previews, the export queue and per-field adjustment observation (`RAW9AdjustmentObservationTests`); model downloads; close-ups; Zoom keyboard and focus-point handling.
+Main suites: catalog persistence and sidebar locations; sidebar keyboard navigation; feature ownership and cancellation (`FeatureOwnershipTests`, `ConcurrencyOwnershipTests`); thumbnails and caches; CLIP (`CLIPFeatureTests`, `CLIPIndexScopeTests`, `CLIPIndexAbsorptionTests`, `CLIPIndexListTests`, `SidebarIndexStateTests`); Deep Review scoring and Find Sharpest verdicts (`DeepAIReviewVerdictTests`); RAW 9 sidecars, previews, the export queue and per-field adjustment observation (`RAW9AdjustmentObservationTests`); model downloads; close-ups; eye state (`EyeStateTests`, `EyeStateModelTests`, `EyeStateIntegrationTests`, ported from RawCull without its Qwen and People Ranking suites); Zoom keyboard and focus-point handling.
 
 ## 19. Package dependencies
 
@@ -762,7 +788,7 @@ Pinned to exact versions in the Xcode project; resolved revisions are in `RawBro
 |---|---|---|
 | [RawParserKit](https://github.com/rsyncOSX/RawParserKit) | 1.3.3 | RAW formats, thumbnails, embedded previews, metadata, focus points, developed full-size JPEGs |
 | [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) | 3.1.0 | Core AI CLIP and SAM 3 providers, embeddings, segmentation and mask storage, workflow contracts |
-| [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.2 | Whole-frame sharpness for Deep Review preselection |
+| [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.3 | Whole-frame sharpness for Deep Review preselection; face evidence for close-ups and eye state |
 | [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.5 | Close-ups, detected faces and animal landmarks |
 | [RawCullCore](https://github.com/rsyncOSX/RawCullCore) | 1.1.5 | Luminance histogram |
 
