@@ -338,9 +338,15 @@ final class FileBrowserViewModel {
     func navigateSelection(by delta: Int) {
         guard let next = selection.navigateSelection(by: delta) else { return }
         if zoom.presentation.zoomOverlayVisible {
-            openZoom(for: next, initialZoomMode: zoom.presentation.zoomLaunchContext.initialZoomMode,
-                     showFocusPointOnOpen: zoom.presentation.zoomLaunchContext.showFocusPointOnOpen)
+            showInZoom(next)
         }
+    }
+
+    /// Replaces the zoomed image, keeping how Zoom was opened.
+    func showInZoom(_ file: BrowserFileItem) {
+        selection.selectOnlyFile(file)
+        openZoom(for: file, initialZoomMode: zoom.presentation.zoomLaunchContext.initialZoomMode,
+                 showFocusPointOnOpen: zoom.presentation.zoomLaunchContext.showFocusPointOnOpen)
     }
 
     func clearRememberedCatalogs() async {

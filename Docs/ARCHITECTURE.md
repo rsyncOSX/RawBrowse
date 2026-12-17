@@ -478,6 +478,8 @@ Disk caches use `DiskCachePolicy`: it records each file's size, uses the file's 
 
 `BrowserZoomOverlayView` draws the image with pan and zoom, the focus point, the histogram (RawCullCore's `HistogramCalculator` via `BrowserHistogramCalculator`) and the metadata panel. `BrowserHistogramCalculator.clipping(from:)` counts clipped pixels in a sample bounded to the same 512 px: a highlight when any channel is 255, a shadow when all channels are 0. `BrowserHistogramClipping` flags a warning at 0.05 % or more, and `BrowserHistogramView` shows it as a marker in each top corner. XMP ratings and rejects are read only. RawBrowse never writes XMP.
 
+`ZoomFilmstripView` sits below the image (a bottom safe-area inset, so it never covers the photo) and lists `SelectionModel.displayedFiles` as small thumbnails. It uses the grid's thumbnail size and therefore its caches, scrolls to the current file, and opens another through `FileBrowserViewModel.showInZoom(_:)`. Image-only view (P) removes it.
+
 ## 11. RAW 9 editing and export
 
 ```mermaid

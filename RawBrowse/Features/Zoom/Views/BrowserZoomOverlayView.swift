@@ -126,7 +126,8 @@ struct BrowserZoomOverlayView: View {
                             }
 
                             if !isImageOnlyPreview, zoomPresentation.isZoomFocusPointVisible,
-                               let focusPoint = normalizedFocusPoint {
+                               let focusPoint = normalizedFocusPoint
+                            {
                                 FocusPointMarker(
                                     normalizedFocusPoint: focusPoint,
                                     imageSize: CGSize(width: image.width, height: image.height),
@@ -296,6 +297,11 @@ struct BrowserZoomOverlayView: View {
                         .allowsHitTesting(!isImageOnlyPreview)
                         .accessibilityHidden(isImageOnlyPreview)
                 }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !isImageOnlyPreview {
+                ZoomFilmstripView()
             }
         }
         .focusable()
@@ -832,7 +838,8 @@ struct BrowserZoomOverlayView: View {
               viewportSize.height > 0
         else { return }
         if zoomPresentation.zoomLaunchContext.showFocusPointOnOpen,
-           !zoom.isZoomExifInfoLoaded {
+           !zoom.isZoomExifInfoLoaded
+        {
             return
         }
         applyActualPixelsZoom(imageSize: imageSize, viewportSize: viewportSize)

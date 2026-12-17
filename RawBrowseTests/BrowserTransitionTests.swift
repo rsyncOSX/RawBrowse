@@ -48,4 +48,21 @@ struct BrowserTransitionTests {
         #expect(model.selection.selectedFileID == file.id)
         #expect(model.selection.selectedFileIDs == [file.id])
     }
+
+    @Test
+    func `Choosing a thumbnail in Zoom moves the selection and the zoomed image`() {
+        let model = FileBrowserViewModel()
+        let files = (0 ..< 5).map { BrowserFileItem(url: URL(filePath: "/tmp/strip-\($0).jpg")) }
+        model.contents.files = files
+        model.selection.selectOnlyFile(files[0])
+        model.openZoom()
+        model.showInZoom(files[3])
+        #expect(model.selection.selectedFileID == files[3].id)
+        #expect(model.selection.selectedFileIDs == [files[3].id])
+        #expect(model.zoom.presentation.zoomOverlayVisible)
+        // The arrow keys continue from the chosen image.
+        model.navigateSelection(by: 1)
+        #expect(model.selection.selectedFileID == files[4].id)
+        model.zoom.closeZoom()
+    }
 }

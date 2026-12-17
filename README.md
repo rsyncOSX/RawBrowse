@@ -45,6 +45,10 @@ RawBrowse never changes your original photos and never uploads them.
 - **Settings › Catalogs** lists every saved catalog, including ones on disks that are not connected, and lets you delete them one by one. No files are deleted.
 - A saved catalog that is not available is now reported in a short message at the bottom of the window instead of a dialog. RawBrowse tries it again when a disk is connected.
 
+### Zoom
+
+- **Thumbnail row**: a small scrollable row at the bottom of the zoom view marks the photo on screen and shows its name and position, such as "12 of 240". Click a thumbnail to jump to that photo.
+
 ### Sidebar
 
 - **Click to open folders**: clicking a folder now selects it and opens its subfolders. Click its arrow to close them again.
@@ -119,7 +123,7 @@ This is why RawBrowse asks once for your home folder and for each disk, instead 
 ## Browsing and viewing
 
 - **Grid**: thumbnails for every supported file in the selected folder. Select with click, ⌘-click and ⇧-click, or the arrow keys.
-- **Zoom**: press Return to open the selected photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A).
+- **Zoom**: press Return to open the selected photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A). A row of small thumbnails at the bottom marks the photo on screen and shows its name and position; scroll it and click a thumbnail to jump to that photo. Press P to hide everything but the photo.
 - **Clipping warnings**: markers in the histogram's top corners light up when shadows (blue, left) or highlights (red, right) are clipped, and show the share of clipped pixels. A highlight counts as clipped when any color channel is at full white; a shadow when all channels are black. Clipping below 0.05 % of the image, such as a catchlight, is ignored.
 - **Metadata**: camera, lens, exposure, ISO, dimensions and focus point.
 - **Ratings**: star ratings and rejects written by other editors are shown read-only, from `IMG.xmp` or `IMG.ARW.xmp` sidecars and from XMP embedded in JPEG, TIFF and DNG. RawBrowse never writes XMP.
