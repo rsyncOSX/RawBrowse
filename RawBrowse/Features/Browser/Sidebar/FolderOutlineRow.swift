@@ -43,11 +43,22 @@ struct FolderOutlineRow: View {
                 Color.clear.frame(width: 14, height: 1)
             }
             folderLabel
+                .contentShape(.rect)
+                // Runs beside the list's own selection. Expanding here, not on
+                // selection, keeps ↑ ↓ from opening every folder they pass.
+                .simultaneousGesture(TapGesture().onEnded(expandOnClick))
         }
         .padding(.leading, CGFloat(row.depth) * 16)
         .tag(folder.id)
         .selectionDisabled(!contents.isSidebarSelectionEnabled)
         .contextMenu { contextMenu }
+    }
+
+    /// A click opens the folder's subfolders; only the arrow closes them. A
+    /// locked location is expanded once access is granted.
+    private func expandOnClick() {
+        guard !isLocked else { return }
+        sidebar.expandSelectedSidebarFolder(folder, enabled: contents.isSidebarSelectionEnabled)
     }
 
     private var shouldShowDisclosure: Bool {

@@ -86,7 +86,7 @@ RawBrowse never changes your original photos and never uploads them.
    - **Locations**: your home folder and every connected disk. Disks appear and disappear as you connect and eject them.
    - **Favorites**: folders you use often.
 2. Click the arrow next to your home folder. The first time, RawBrowse asks for permission with a standard macOS Open panel that is already pointing at the folder. Click **Allow Access**. Do this once for Home and once for each disk; RawBrowse remembers the permission.
-3. Use the arrows to open folders. Each folder shows how many photos it contains. Select a folder to see its photos as thumbnails.
+3. Click a folder to select it and open its subfolders; click its arrow to close them again. Each folder shows how many photos it contains. Select a folder to see its photos as thumbnails.
 4. To keep a folder one click away, right-click it and choose **Add to Favorites**. Right-click a favorite to remove it.
 
 There is no "open folder" step: everything starts from the sidebar.

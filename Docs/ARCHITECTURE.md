@@ -375,7 +375,7 @@ Children load lazily. `loadChildrenIfNeeded(for:)` lists one level with `Browser
 
 `FolderOutlineRow` draws a row. It shows:
 
-- the disclosure arrow, folder or location icon and name;
+- the disclosure arrow (clicking the rest of the row selects the folder and expands it, ↑ ↓ only select), folder or location icon and name;
 - a lock icon for a locked location;
 - the CLIP badge (see [12.6](#126-sidebar-badges-and-panels));
 - the image count.
