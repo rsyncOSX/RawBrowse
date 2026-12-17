@@ -5,6 +5,10 @@ import OSLog
 @Observable @MainActor
 final class CatalogStore {
     var catalogError: String?
+    /// Says that saved catalogs could not be opened; shown briefly, then cleared.
+    var unavailableCatalogNotice: String?
+    /// Every remembered folder by path, including those on disconnected disks.
+    private(set) var savedCatalogs: [SavedCatalog] = []
     @ObservationIgnored private var catalogLoadFailed = true
     @ObservationIgnored private var persistenceGeneration = 0
     @ObservationIgnored private var isLoadingCatalogs = false
@@ -13,7 +17,10 @@ final class CatalogStore {
     @ObservationIgnored private let loadCatalogs: @MainActor () async throws -> [RememberedCatalog]
 
     var rootFolders: [BrowserFolderItem] = [] {
-        didSet { hierarchyDidChange() }
+        didSet {
+            hierarchyDidChange()
+            updateSavedCatalogs()
+        }
     }
 
     var folderChildren: [BrowserFolderItem.ID: [BrowserFolderItem]] = [:] {
@@ -32,6 +39,7 @@ final class CatalogStore {
                 grantURLs = grants
                 hierarchyDidChange()
             }
+            updateSavedCatalogs()
         }
     }
 
@@ -108,6 +116,22 @@ final class CatalogStore {
             indexedFolderURLs = indexed
         }
         hierarchyChanged?()
+    }
+
+    private func updateSavedCatalogs() {
+        let available = Set(rootFolders.map(\.url.standardizedFileURL))
+        let current = rememberedCatalogs
+            .map { SavedCatalog(url: $0.key, isLocationGrant: $0.value.isGrant, isAvailable: available.contains($0.key)) }
+            .sorted { $0.url.path.localizedStandardCompare($1.url.path) == .orderedAscending }
+        if current != savedCatalogs {
+            savedCatalogs = current
+        }
+    }
+
+    /// Opens saved catalogs whose disk was just connected.
+    func restoreUnavailableCatalogs() async {
+        guard savedCatalogs.contains(where: { !$0.isAvailable }) else { return }
+        await loadRememberedCatalogs(reportsUnavailable: false)
     }
 
     /// Remembered folders the user added, shown under Favorites.
@@ -255,8 +279,17 @@ final class CatalogStore {
         folderChildren[folder.id] = children
         // Favorites open on discovery; Home and disks stay as the user left them.
         if rootFolders.contains(where: { $0.id == folder.id }),
-           !grantURLs.contains(folder.url.standardizedFileURL), !children.isEmpty {
+           !grantURLs.contains(folder.url.standardizedFileURL), !children.isEmpty
+        {
             rootChildrenDiscovered?(folder)
+        }
+    }
+
+    /// Applies subfolders found after a change on disk. Unlike a first
+    /// discovery, this leaves the folder expanded or collapsed as it was.
+    func updateChildren(_ children: [BrowserFolderItem], for folder: BrowserFolderItem) {
+        if folderChildren[folder.id] != children {
+            folderChildren[folder.id] = children
         }
     }
 
@@ -380,12 +413,13 @@ final class CatalogStore {
         return startSecurityScopedAccess(for: resolution.url)
     }
 
-    func loadRememberedCatalogs() async {
+    func loadRememberedCatalogs(reportsUnavailable: Bool = true) async {
         guard !isLoadingCatalogs else { return }
         isLoadingCatalogs = true
         persistenceGeneration += 1
         let generation = persistenceGeneration
         catalogError = nil
+        unavailableCatalogNotice = nil
         defer {
             if generation == persistenceGeneration {
                 isLoadingCatalogs = false
@@ -469,8 +503,10 @@ final class CatalogStore {
         rememberedCatalogs = loadedCatalogs
         rootFolders = uniqueFolders(loadedFolders + rootFolders)
         isLoadingCatalogs = false
-        if !unavailablePaths.isEmpty {
-            catalogError = "Some saved folders could not be restored. Their entries have been kept. Reconnect the drive or add the folders again:\n" + unavailablePaths.joined(separator: "\n")
+        if reportsUnavailable, !unavailablePaths.isEmpty {
+            unavailableCatalogNotice = unavailablePaths.count == 1
+                ? "The saved catalog “\(URL(filePath: unavailablePaths[0]).lastPathComponent)” is not available."
+                : "\(unavailablePaths.count) saved catalogs are not available."
         }
         if renewedBookmarks || hadSessionCatalogs || !removedCatalogURLs.isEmpty {
             await saveRememberedCatalogs()

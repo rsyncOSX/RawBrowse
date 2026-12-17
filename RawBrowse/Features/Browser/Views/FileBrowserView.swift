@@ -71,6 +71,7 @@ struct FileBrowserView: View {
             VStack(spacing: 0) {
                 FolderAccessFailureView()
                 RAW9SaveFailuresView()
+                UnavailableCatalogNoticeView()
             }
         }
         .transaction { transaction in
@@ -159,6 +160,29 @@ struct FileBrowserView: View {
             if !isPresented {
                 clip.clipFeatureError = nil
             }
+        }
+    }
+}
+
+/// Passing message that a saved catalog could not be opened. It needs no
+/// answer; saved catalogs are managed in Settings › Catalogs.
+private struct UnavailableCatalogNoticeView: View {
+    @Environment(CatalogStore.self) private var catalog
+
+    var body: some View {
+        if let notice = catalog.unavailableCatalogNotice {
+            Label(notice, systemImage: "externaldrive.badge.xmark")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.bar)
+                .task(id: notice) {
+                    AccessibilityNotification.Announcement(notice).post()
+                    try? await Task.sleep(for: .seconds(6))
+                    guard !Task.isCancelled else { return }
+                    withAnimation { catalog.unavailableCatalogNotice = nil }
+                }
         }
     }
 }

@@ -12,6 +12,9 @@ actor BrowserImageLoader {
         // Used by synthesized Hashable and Equatable to identify shared image tasks.
         // periphery:ignore
         let maxPixelSize: Int
+        // A file rewritten while it is decoded needs its own task.
+        // periphery:ignore
+        let sourceFingerprint: String
     }
 
     private var thumbnailTaskIDs: [ImageTaskKey: UUID] = [:]
@@ -108,7 +111,8 @@ actor BrowserImageLoader {
         let access = await CatalogAccess.shared.lease(for: url)
         guard !isClearingCaches else { return nil }
         let boundedTargetSize = max(targetSize, 1)
-        let taskKey = ImageTaskKey(url: url, maxPixelSize: boundedTargetSize)
+        let sourceFingerprint = ImageSourceFingerprint.key(for: url)
+        let taskKey = ImageTaskKey(url: url, maxPixelSize: boundedTargetSize, sourceFingerprint: sourceFingerprint)
 
         if let cached = await MemoryImageCache.shared.thumbnail(for: url, maxPixelSize: boundedTargetSize) {
             return cached
@@ -148,12 +152,15 @@ actor BrowserImageLoader {
                 maxPixelSize: boundedTargetSize,
             )
             parserTiming?.end(parsedImage == nil ? "failed" : "image")
-            guard let image = parsedImage, !Task.isCancelled, generation == cacheGeneration else { return nil }
+            // Never cache a file that was still being copied as its finished version.
+            guard let image = parsedImage, !Task.isCancelled, generation == cacheGeneration,
+                  ImageSourceFingerprint.key(for: url) == sourceFingerprint else { return nil }
             await MemoryImageCache.shared.storeThumbnail(image, for: url, maxPixelSize: boundedTargetSize)
             let saveTiming = BrowserPerformance.begin("thumbnail.encodeAndSave", url)
             defer { saveTiming?.end() }
             if let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
-               let jpegData = ThumbnailDiskCache.jpegData(from: cgImage) {
+               let jpegData = ThumbnailDiskCache.jpegData(from: cgImage)
+            {
                 await ThumbnailDiskCache.shared.save(
                     jpegData,
                     for: url,
@@ -387,7 +394,8 @@ actor BrowserImageLoader {
             for location in [locations.fullJPEG, locations.preview, locations.thumbnail].compactMap(\.self) {
                 guard !Task.isCancelled else { return nil }
                 if let data = SonyMakerNoteParser.readEmbeddedJPEGData(at: location, from: url),
-                   jpegData(data, matchesPixelWidth: pixelWidth, height: pixelHeight) {
+                   jpegData(data, matchesPixelWidth: pixelWidth, height: pixelHeight)
+                {
                     return data
                 }
             }
@@ -399,7 +407,8 @@ actor BrowserImageLoader {
             for location in [locations.preview, locations.ifd1JPEG].compactMap(\.self) {
                 guard !Task.isCancelled else { return nil }
                 if let data = NikonMakerNoteParser.readEmbeddedJPEGData(at: location, from: url),
-                   jpegData(data, matchesPixelWidth: pixelWidth, height: pixelHeight) {
+                   jpegData(data, matchesPixelWidth: pixelWidth, height: pixelHeight)
+                {
                     return data
                 }
             }

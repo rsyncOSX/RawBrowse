@@ -1,5 +1,20 @@
 import Foundation
 
+/// A remembered folder as listed in Settings, whether or not it can be opened.
+struct SavedCatalog: Identifiable, Equatable {
+    let url: URL
+    let isLocationGrant: Bool
+    let isAvailable: Bool
+
+    var id: URL {
+        url
+    }
+
+    var name: String {
+        url.lastPathComponent
+    }
+}
+
 struct RememberedCatalog: Codable, Identifiable, Equatable {
     var id: String {
         path

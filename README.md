@@ -108,7 +108,7 @@ This is why RawBrowse asks once for your home folder and for each disk, instead 
 - **JPEG sidecars**: when a RAW file has a matching `.jpg` next to it, that JPEG is used for the full preview.
 - **Copy**: **Edit › Copy** (⌘C) copies the selected originals (or the photo shown in zoom) so you can paste them in Finder.
 - **Close-ups**: inspect manual close-ups, detected faces and animal landmarks across the selected photos. Each detected face shows whether its eyes look open (green), closed (red) or unclear.
-- **Refresh**: **Workspace › Refresh Folder** (⇧⌘R) rescans the folder after changes on disk.
+- **Live updates**: when images in the open folder are added, deleted, renamed or changed in Finder, Terminal or another app, the grid updates by itself and keeps your selection. **Workspace › Refresh Folder** (⇧⌘R) rescans manually, for example on network disks that do not report changes.
 
 Thumbnails and previews are cached in memory and on disk for speed. **Settings › Memory** and **Settings › Cache** control the cache sizes and let you clear them.
 
@@ -224,7 +224,7 @@ RawBrowse runs in the macOS App Sandbox and can only access folders you allow th
 
 App settings, remembered folder access, image caches and downloaded models are stored locally. RAW 9 edits are stored in JSON sidecars next to the original photographs, and exports are saved where you choose. Search indexes are stored in the hidden `.clipbench` folder inside each indexed folder and may contain image paths and embeddings. These files remain until you remove them or use the cleanup controls.
 
-You can clear image caches in **Settings › Cache**, remove models in **Download AI Models**, forget favorites and folder access from the sidebar, and delete `.clipbench` folders in Finder. Removing the app does not remove indexes, RAW 9 sidecars or exports from your photo folders. You control any copying, backup or synchronisation of those folders with other software.
+You can clear image caches in **Settings › Cache**, remove models in **Download AI Models**, forget favorites and folder access from the sidebar, delete single saved catalogs in **Settings › Catalogs** (including ones on disks that are not connected), and delete `.clipbench` folders in Finder. Removing the app does not remove indexes, RAW 9 sidecars or exports from your photo folders. You control any copying, backup or synchronisation of those folders with other software.
 
 ### Downloads and external links
 

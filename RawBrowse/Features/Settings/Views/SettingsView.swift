@@ -27,6 +27,10 @@ struct SettingsView: View {
                 ImagePreviewSettingsTab()
             }
 
+            Tab("Catalogs", systemImage: "folder") {
+                SavedCatalogsSettingsTab()
+            }
+
             Tab("CLIP Indexes", systemImage: "square.stack.3d.up") {
                 CLIPIndexesSettingsTab()
             }
@@ -45,6 +49,6 @@ struct SettingsView: View {
             }
         }
         .padding(20)
-        .frame(width: 520, height: 600)
+        .frame(width: 580, height: 600)
     }
 }

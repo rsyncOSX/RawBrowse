@@ -30,6 +30,7 @@ final class FileBrowserViewModel {
     /// Bumped to move keyboard focus to the toolbar search field.
     var searchFieldFocusRequest = 0
     @ObservationIgnored private let refreshRunner = LatestTaskRunner()
+    @ObservationIgnored private var selectedFileIDBeforeChange: BrowserFileItem.ID?
     @ObservationIgnored private var workspaceTask: Task<Void, Never>?
     /// Asks the user to allow a folder; returns the folder they allowed.
     @ObservationIgnored var requestFolderAccess: @MainActor (URL, String) async -> URL? = {
@@ -57,11 +58,18 @@ final class FileBrowserViewModel {
         selection = SelectionModel()
         sidebar = SidebarPresentationModel(catalog: catalog)
         clip.displayedFilesChanged = { [weak self] in self?.updateDisplayedFiles(selectFirst: true) }
-        contents.filesChanged = { [weak self] in self?.updateDisplayedFiles() }
+        contents.filesChanged = { [weak self] in
+            self?.selectedFileIDBeforeChange = self?.selection.selectedFileID
+            self?.updateDisplayedFiles()
+        }
         contents.scanFinished = { [weak self] in self?.updateDisplayedFiles(selectFirst: true) }
         contents.childrenDiscovered = { [weak catalog] folder, children in
             catalog?.setLoadedChildren(children, for: folder)
         }
+        contents.childrenUpdated = { [weak catalog] folder, children in
+            catalog?.updateChildren(children, for: folder)
+        }
+        contents.filesUpdatedFromDisk = { [weak self] in self?.reconcileSelection(previousFiles: $0) }
         clip.indexPresenceChanged = { [weak catalog] url, present in
             catalog?.setCLIPIndexPresence(present, for: url)
         }
@@ -110,6 +118,29 @@ final class FileBrowserViewModel {
                                         selectFirst: selectFirst)
     }
 
+    /// After files were deleted on disk, moves a lost selection to the nearest
+    /// remaining file and closes Zoom if it was showing a deleted one.
+    private func reconcileSelection(previousFiles: [BrowserFileItem]) {
+        guard !clip.semanticSearchActive else { return }
+        let remaining = Set(contents.files.map(\.id))
+        if let shown = selectedFileIDBeforeChange, !remaining.contains(shown),
+           let index = previousFiles.firstIndex(where: { $0.id == shown })
+        {
+            if zoom.presentation.zoomOverlayVisible {
+                zoom.closeZoom()
+            }
+            if selection.selectedFile == nil {
+                let next = previousFiles[index...].first { remaining.contains($0.id) }
+                    ?? previousFiles[..<index].last { remaining.contains($0.id) }
+                if let next = next ?? contents.files.first {
+                    selection.selectOnlyFile(next)
+                }
+            }
+        } else if previousFiles.isEmpty, let first = contents.files.first {
+            selection.selectOnlyFile(first)
+        }
+    }
+
     func loadIfNeeded() async {
         if let workspaceTask {
             await workspaceTask.value; return
@@ -124,7 +155,8 @@ final class FileBrowserViewModel {
             }
             // Open on a favorite; Home or a disk only when there are none.
             if contents.selectedFolder == nil,
-               let first = catalog.favoriteFolders.first ?? catalog.rootFolders.first {
+               let first = catalog.favoriteFolders.first ?? catalog.rootFolders.first
+            {
                 selectFolder(first)
             }
         }
@@ -293,7 +325,8 @@ final class FileBrowserViewModel {
     }
 
     func openZoom(for file: BrowserFileItem? = nil, initialZoomMode: BrowserZoomInitialMode = .fit,
-                  showFocusPointOnOpen: Bool = false, preserveViewport: Bool = false) {
+                  showFocusPointOnOpen: Bool = false, preserveViewport: Bool = false)
+    {
         if let file {
             selection.selectedFileID = file.id
         }

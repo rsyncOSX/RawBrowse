@@ -33,6 +33,7 @@ struct BrowserSidebarView: View {
         .task { catalog.refreshLocations() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
             catalog.refreshLocations()
+            Task { await catalog.restoreUnavailableCatalogs() }
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in
             catalog.refreshLocations()

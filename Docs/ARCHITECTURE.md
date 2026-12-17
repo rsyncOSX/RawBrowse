@@ -293,7 +293,7 @@ struct RememberedCatalog: Codable {
 - `grantURLs`: the location grants;
 - `favoriteFolders`: `rootFolders` minus the grants.
 
-A failed load sets `catalogLoadFailed`, and saving stays disabled until a load succeeds, so a read error never overwrites the user's file. Entries whose bookmarks cannot be resolved (for example, a disconnected disk) are kept and reported.
+A failed load sets `catalogLoadFailed`, and saving stays disabled until a load succeeds, so a read error never overwrites the user's file. Entries whose bookmarks cannot be resolved (for example, a disconnected disk) are kept. `unavailableCatalogNotice` reports them in a message at the bottom of the window that disappears after six seconds, and they are tried again when a disk mounts. `savedCatalogs` lists every entry, available or not, for **Settings › Catalogs**, where each can be deleted. Load and save errors still use the `catalogError` alert.
 
 ### 6.2 Access sessions and leases
 
@@ -407,6 +407,8 @@ flowchart TD
 ### 8.1 Supported files
 
 `SupportedFileType` and `RawFormatRegistry` (RawParserKit) decide which files appear: the RAW formats that RawParserKit recognises (including Sony ARW and DNG), plus JPEG, TIFF and PNG. Discovery is non-recursive; subfolders appear in the sidebar.
+
+`BrowserContentsModel.scan` also starts a `FolderWatcher` (FSEvents) on the folder. Changes to supported images and subfolders directly inside it call `applyDiskChange`, which lists the folder again without clearing the grid. Unchanged files keep their `BrowserFileItem.id`; rewritten files keep it too but get a new `revision`, so their cells request a new thumbnail. If the selected file was deleted, the nearest remaining file is selected and Zoom closes. Search results and the CLIP index status are not updated by the watcher.
 
 ### 8.2 Thumbnail request path
 

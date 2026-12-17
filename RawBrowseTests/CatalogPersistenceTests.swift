@@ -51,7 +51,24 @@ struct CatalogPersistenceTests {
         await store.saveRememberedCatalogs()
         #expect(saved.map(\.path) == [unavailable.path])
         #expect(store.rootFolders.isEmpty)
-        #expect(store.catalogError != nil)
+        // A missing disk is a passing notice, not an alert.
+        #expect(store.catalogError == nil)
+        #expect(store.unavailableCatalogNotice?.contains("Photos") == true)
+    }
+
+    @Test
+    func `unavailable catalog is listed and can be deleted`() async {
+        let offline = RememberedCatalog(path: "/Volumes/Offline/Photos", bookmarkData: Data([1]))
+        let other = RememberedCatalog(path: "/Volumes/Offline/Other", bookmarkData: Data([1]))
+        var saved: [RememberedCatalog] = []
+        let store = CatalogStore(load: { [offline, other] }, save: { saved = $0 },
+                                 resolve: { _ in throw CocoaError(.fileReadNoPermission) })
+        await store.loadRememberedCatalogs()
+        #expect(store.savedCatalogs.map(\.name) == ["Other", "Photos"])
+        #expect(store.savedCatalogs.allSatisfy { !$0.isAvailable })
+        await store.removeRootCatalog(BrowserFolderItem(url: store.savedCatalogs[1].url))
+        #expect(saved.map(\.path) == [other.path])
+        #expect(store.savedCatalogs.map(\.name) == ["Other"])
     }
 
     @Test
