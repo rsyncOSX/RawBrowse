@@ -45,6 +45,10 @@ RawBrowse never changes your original photos and never uploads them.
 - **Settings › Catalogs** lists every saved catalog, including ones on disks that are not connected, and lets you delete them one by one. No files are deleted.
 - A saved catalog that is not available is now reported in a short message at the bottom of the window instead of a dialog. RawBrowse tries it again when a disk is connected.
 
+### Sidebar
+
+- **Click to open folders**: clicking a folder now selects it and opens its subfolders. Click its arrow to close them again.
+
 ## What's new in 1.2.1
 
 ### Eye state in Close-ups
@@ -308,7 +312,7 @@ Packages are pinned to exact versions in the Xcode project. Resolved revisions a
 | [RawParserKit](https://github.com/rsyncOSX/RawParserKit) | 1.3.3 | RAW formats, thumbnails, embedded previews, metadata and focus points |
 | [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) | 3.1.0 | Core AI CLIP and SAM 3, embeddings, subject masks and workflow contracts |
 | [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.3 | Sharpness measurement for Find Sharpest; face evidence for eye state |
-| [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.5 | Close-ups, detected faces and animal landmarks |
+| [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.6 | Close-ups, detected faces and animal landmarks |
 | [RawCullCore](https://github.com/rsyncOSX/RawCullCore) | 1.1.5 | Luminance histogram |
 
 These packages are pulled in indirectly through PhotoAIKit:
