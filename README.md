@@ -15,6 +15,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## Contents
 
+- [What's new in 1.2.2](#whats-new-in-122)
 - [What's new in 1.2.1](#whats-new-in-121)
 - [What's new in 1.2.0](#whats-new-in-120)
 - [Requirements](#requirements)
@@ -30,6 +31,19 @@ RawBrowse never changes your original photos and never uploads them.
 - [Documentation](#documentation)
 - [Swift package dependencies](#swift-package-dependencies)
 - [Project layout](#project-layout)
+
+## What's new in 1.2.2
+
+### Live folder updates
+
+- **The grid follows changes on disk**: when images in the open folder are added, deleted, renamed or changed in Finder, Terminal or another app, the grid updates by itself. Only new or changed images get new thumbnails, and your selection is kept. See [Browsing and viewing](#browsing-and-viewing).
+- If the selected image is deleted, the nearest remaining one is selected.
+- A thumbnail made while a file is still being copied is no longer saved as the finished one.
+
+### Saved catalogs
+
+- **Settings › Catalogs** lists every saved catalog, including ones on disks that are not connected, and lets you delete them one by one. No files are deleted.
+- A saved catalog that is not available is now reported in a short message at the bottom of the window instead of a dialog. RawBrowse tries it again when a disk is connected.
 
 ## What's new in 1.2.1
 
