@@ -18,10 +18,10 @@ nonisolated struct FolderChange: Equatable, Sendable {
         affectsEverything = affectsEverything || other.affectsEverything
     }
 
-    /// Keeps supported images and visible subfolders directly inside `root`.
-    /// Sidecars, index files and anything deeper do not affect the grid.
+    /// Keeps supported images, XMP sidecars (they hold ratings) and visible
+    /// subfolders directly inside `root`. RAW 9 sidecars, index files and anything deeper do not affect the grid.
     static func make(root: String, events: [(path: String, flags: Int)]) -> FolderChange {
-        let extensions = RawFormatRegistry.allExtensions.union(SupportedFileType.renderedImageExtensions)
+        let extensions = RawFormatRegistry.allExtensions.union(SupportedFileType.renderedImageExtensions).union(["xmp"])
         let lostTrack = kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagRootChanged
             | kFSEventStreamEventFlagUnmount
         let entryChanged = kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved

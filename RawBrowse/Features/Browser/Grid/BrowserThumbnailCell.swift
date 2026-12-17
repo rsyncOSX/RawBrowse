@@ -10,6 +10,8 @@ struct BrowserThumbnailCell: View {
     var showsRAW9Badge = false
     /// Find Sharpest's verdict, when this frame was in the latest review.
     var assessment: DeepAIReviewAssessment?
+    /// `-1` reject, `0` none, `1...5` stars.
+    var rating = 0
 
     @State private var presentation = ThumbnailPresentationModel()
 
@@ -66,6 +68,10 @@ struct BrowserThumbnailCell: View {
                     DeepAIReviewVerdictBadge(assessment: assessment)
                         .padding(6)
                 }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                RatingBadge(rating: rating)
+                    .padding(6)
             }
             .overlay(alignment: .topLeading) {
                 if showsRAW9Badge {

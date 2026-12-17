@@ -27,10 +27,18 @@ final class FileBrowserViewModel {
     let selection: SelectionModel
     let sidebar: SidebarPresentationModel
     let browserPresentation = BrowserPresentationState()
+    let arrangement: BrowserArrangement
+    let metadata: BrowserMetadataModel
+    let compare = CompareModel()
     /// Bumped to move keyboard focus to the toolbar search field.
     var searchFieldFocusRequest = 0
     @ObservationIgnored private let refreshRunner = LatestTaskRunner()
-    @ObservationIgnored private var selectedFileIDBeforeChange: BrowserFileItem.ID?
+    /// What the grid showed before the folder's files last changed.
+    @ObservationIgnored private var shownBeforeChange: (files: [BrowserFileItem], selectedID: BrowserFileItem.ID?) = ([], nil)
+    /// The photo selected by opening a folder rather than by the user.
+    @ObservationIgnored var automaticSelectionID: BrowserFileItem.ID?
+    /// Why another app could not open a photo.
+    var externalOpenError: String?
     @ObservationIgnored private var workspaceTask: Task<Void, Never>?
     /// Asks the user to allow a folder; returns the folder they allowed.
     @ObservationIgnored var requestFolderAccess: @MainActor (URL, String) async -> URL? = {
@@ -46,7 +54,11 @@ final class FileBrowserViewModel {
         contents: BrowserContentsModel = BrowserContentsModel(),
         raw9: RAW9EditingSession = RAW9EditingSession(),
         deepReview: DeepReviewModel = DeepReviewModel(),
+        arrangement: BrowserArrangement = BrowserArrangement(),
+        metadata: BrowserMetadataModel = BrowserMetadataModel(),
     ) {
+        self.arrangement = arrangement
+        self.metadata = metadata
         settingsModel = settings
         self.downloads = downloads
         self.catalog = catalog
@@ -59,17 +71,33 @@ final class FileBrowserViewModel {
         sidebar = SidebarPresentationModel(catalog: catalog)
         clip.displayedFilesChanged = { [weak self] in self?.updateDisplayedFiles(selectFirst: true) }
         contents.filesChanged = { [weak self] in
-            self?.selectedFileIDBeforeChange = self?.selection.selectedFileID
-            self?.updateDisplayedFiles()
+            guard let self else { return }
+            shownBeforeChange = (selection.displayedFiles, selection.selectedFileID)
+            updateDisplayedFiles()
         }
-        contents.scanFinished = { [weak self] in self?.updateDisplayedFiles(selectFirst: true) }
+        contents.scanFinished = { [weak self] in
+            guard let self else { return }
+            updateDisplayedFiles(selectFirst: true)
+            automaticSelectionID = clip.semanticSearchActive ? nil : selection.selectedFileID
+            loadMetadata()
+        }
+        arrangement.changed = { [weak self] in self?.rearrange() }
+        metadata.finished = { [weak self] in
+            self?.rearrange()
+            // From here on the selection is the user's, even if it did not change.
+            self?.automaticSelectionID = nil
+        }
         contents.childrenDiscovered = { [weak catalog] folder, children in
             catalog?.setLoadedChildren(children, for: folder)
         }
         contents.childrenUpdated = { [weak catalog] folder, children in
             catalog?.updateChildren(children, for: folder)
         }
-        contents.filesUpdatedFromDisk = { [weak self] in self?.reconcileSelection(previousFiles: $0) }
+        contents.filesUpdatedFromDisk = { [weak self] in
+            guard let self else { return }
+            reconcileSelection(previousFiles: shownBeforeChange.files, selectedID: shownBeforeChange.selectedID)
+        }
+        contents.diskChangeApplied = { [weak self] in self?.loadMetadata() }
         clip.indexPresenceChanged = { [weak catalog] url, present in
             catalog?.setCLIPIndexPresence(present, for: url)
         }
@@ -111,34 +139,6 @@ final class FileBrowserViewModel {
 
     var catalogAccessURL: URL? {
         contents.selectedFolder.map { catalog.securityScopedURL(for: $0.url) }
-    }
-
-    private func updateDisplayedFiles(selectFirst: Bool = false) {
-        selection.replaceDisplayedFiles(clip.semanticSearchActive ? clip.semanticFiles : contents.files,
-                                        selectFirst: selectFirst)
-    }
-
-    /// After files were deleted on disk, moves a lost selection to the nearest
-    /// remaining file and closes Zoom if it was showing a deleted one.
-    private func reconcileSelection(previousFiles: [BrowserFileItem]) {
-        guard !clip.semanticSearchActive else { return }
-        let remaining = Set(contents.files.map(\.id))
-        if let shown = selectedFileIDBeforeChange, !remaining.contains(shown),
-           let index = previousFiles.firstIndex(where: { $0.id == shown })
-        {
-            if zoom.presentation.zoomOverlayVisible {
-                zoom.closeZoom()
-            }
-            if selection.selectedFile == nil {
-                let next = previousFiles[index...].first { remaining.contains($0.id) }
-                    ?? previousFiles[..<index].last { remaining.contains($0.id) }
-                if let next = next ?? contents.files.first {
-                    selection.selectOnlyFile(next)
-                }
-            }
-        } else if previousFiles.isEmpty, let first = contents.files.first {
-            selection.selectOnlyFile(first)
-        }
     }
 
     func loadIfNeeded() async {
@@ -356,6 +356,7 @@ final class FileBrowserViewModel {
         clip.clearCatalogCLIPIndexes()
         zoom.closeZoom()
         contents.clear()
+        metadata.clear()
         selection.clear()
         clip.selectFolder(nil, root: nil)
         await catalog.clearRememberedCatalogs()
@@ -378,6 +379,7 @@ final class FileBrowserViewModel {
             refreshRunner.cancel()
             zoom.closeZoom()
             contents.clear()
+            metadata.clear()
             selection.clear()
             clip.selectFolder(nil, root: nil)
         }

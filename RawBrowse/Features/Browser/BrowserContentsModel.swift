@@ -22,8 +22,10 @@ final class BrowserContentsModel {
     @ObservationIgnored var scanFinished: (@MainActor () -> Void)?
     /// Subfolders found after a change on disk.
     @ObservationIgnored var childrenUpdated: (@MainActor (BrowserFolderItem, [BrowserFolderItem]) -> Void)?
-    /// Runs after files changed on disk, with the list shown before.
-    @ObservationIgnored var filesUpdatedFromDisk: (@MainActor ([BrowserFileItem]) -> Void)?
+    /// Runs after the file list changed because of a change on disk.
+    @ObservationIgnored var filesUpdatedFromDisk: (@MainActor () -> Void)?
+    /// Runs after every change on disk, also when only a sidecar changed.
+    @ObservationIgnored var diskChangeApplied: (@MainActor () -> Void)?
     @ObservationIgnored private let updateRunner = LatestTaskRunner()
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var updateTask: Task<Void, Never>?
@@ -107,6 +109,7 @@ final class BrowserContentsModel {
                     scanError = nil
                     childrenUpdated?(folder, children)
                     publish(discovered, after: change)
+                    diskChangeApplied?()
                 } catch {
                     guard !Task.isCancelled, updateRunner.isCurrent(token) else { return }
                     scanError = "Could not read \(folder.url.path): \(error.localizedDescription)"
@@ -127,7 +130,7 @@ final class BrowserContentsModel {
         }
         guard updated != previous else { return }
         files = updated
-        filesUpdatedFromDisk?(previous)
+        filesUpdatedFromDisk?()
     }
 
     private func stopWatching() {

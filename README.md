@@ -4,7 +4,7 @@
 [![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](https://www.swift.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](Licence.MD)
 
-RawBrowse is a fast, private photo browser for macOS. It shows RAW files, including Sony ARW and DNG, as well as JPEG, TIFF and PNG, and helps you find and pick the best shots with AI that runs entirely on your Mac:
+RawBrowse is a fast, private photo browser for macOS. It shows RAW files, including Sony ARW and DNG, as well as JPEG, HEIC, TIFF and PNG, and helps you find and pick the best shots with AI that runs entirely on your Mac:
 
 - **Browse** your home folder and disks straight from the sidebar, with thumbnails, a full-screen zoom view, EXIF data, focus points and histograms.
 - **Search** your photos by describing them ("a heron landing on water") or find visually similar shots, using a local CLIP model.
@@ -15,6 +15,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## Contents
 
+- [What's new in 1.3.0](#whats-new-in-130)
 - [What's new in 1.2.2](#whats-new-in-122)
 - [What's new in 1.2.1](#whats-new-in-121)
 - [What's new in 1.2.0](#whats-new-in-120)
@@ -31,6 +32,13 @@ RawBrowse never changes your original photos and never uploads them.
 - [Documentation](#documentation)
 - [Swift package dependencies](#swift-package-dependencies)
 - [Project layout](#project-layout)
+
+## What's new in 1.3.0
+
+- **Sort and filter**: sort a folder by name or capture time, and show only photos with at least a chosen number of stars or hide rejected ones. Ratings from other editors now also show on the thumbnails.
+- **Compare**: select two to four photos and press ⌘K to see them side by side with the same zoom and position.
+- **Show in Finder and Open With**: right-click a photo to find it in Finder or open it in another app.
+- **HEIC**: HEIC and HEIF photos now appear in the grid.
 
 ## What's new in 1.2.2
 
@@ -126,8 +134,11 @@ This is why RawBrowse asks once for your home folder and for each disk, instead 
 - **Zoom**: press Return to open the selected photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A). A row of small thumbnails at the bottom marks the photo on screen and shows its name and position; scroll it and click a thumbnail to jump to that photo. Press P to hide everything but the photo.
 - **Clipping warnings**: markers in the histogram's top corners light up when shadows (blue, left) or highlights (red, right) are clipped, and show the share of clipped pixels. A highlight counts as clipped when any color channel is at full white; a shadow when all channels are black. Clipping below 0.05 % of the image, such as a catchlight, is ignored.
 - **Metadata**: camera, lens, exposure, ISO, dimensions and focus point.
-- **Ratings**: star ratings and rejects written by other editors are shown read-only, from `IMG.xmp` or `IMG.ARW.xmp` sidecars and from XMP embedded in JPEG, TIFF and DNG. RawBrowse never writes XMP.
+- **Ratings**: star ratings and rejects written by other editors are shown read-only, from `IMG.xmp` or `IMG.ARW.xmp` sidecars and from XMP embedded in JPEG, HEIC, TIFF and DNG. They show in zoom and on the thumbnails, and update when another editor changes a sidecar. RawBrowse never writes XMP.
 - **JPEG sidecars**: when a RAW file has a matching `.jpg` next to it, that JPEG is used for the full preview.
+- **Sort and filter**: the toolbar's **Sort and Filter** menu orders the open folder by name or capture time (the camera's clock, including fractions of a second) and filters it by star rating. Photos without a capture time come last. The sort order is remembered; filters are cleared when you quit. Search results keep their own order.
+- **Compare**: with two to four photos selected, **Compare** (⌘K) shows their camera previews side by side. Drag, pinch, + and − move and zoom all of them together; Option-drag moves one photo to line up a subject that moved. Double-click switches between actual pixels and fit. The × on a photo sets it aside, without changing the file, until one is left. RAW 9 edits are not shown here.
+- **Other apps**: right-click a photo and choose **Show in Finder** (⌥⌘R) or **Open With**. If the photo is part of the selection, all selected photos are included.
 - **Copy**: **Edit › Copy** (⌘C) copies the selected originals (or the photo shown in zoom) so you can paste them in Finder.
 - **Close-ups**: inspect manual close-ups, detected faces and animal landmarks across the selected photos. Each detected face shows whether its eyes look open (green), closed (red) or unclear.
 - **Live updates**: when images in the open folder are added, deleted, renamed or changed in Finder, Terminal or another app, the grid updates by itself and keeps your selection. **Workspace › Refresh Folder** (⇧⌘R) rescans manually, for example on network disks that do not report changes.
@@ -213,6 +224,10 @@ To compare frames yourself, press Return to open zoom, press S to show the subje
 | Sidebar | ↑ ↓ / ← → | Move between folders / collapse and expand |
 | Grid | Arrow keys, N, P | Change selection |
 | Grid | Return | Open in zoom |
+| Grid | ⌘K | Compare two to four selected photos |
+| Grid, Zoom | ⌥⌘R | Show in Finder |
+| Compare | + / − / 0 | Zoom in / out / fit |
+| Compare | Esc | Close the comparison |
 | Grid, Zoom | ⌘C | Copy originals for pasting in Finder |
 | Zoom | Arrow keys | Next / previous photo |
 | Zoom | P | Image-only view (zoom and pan stay active) |
@@ -339,7 +354,7 @@ These packages are pulled in indirectly through PhotoAIKit:
 | Path | Contents |
 |---|---|
 | `RawBrowse/Main` | App entry point, menus, quit handling and the composition root |
-| `RawBrowse/Features` | One folder per feature (Browser, Zoom, RAW9, CLIP, DeepReview, CloseUps, EyeState, ModelDownloads, Settings, About), each with its model and views |
+| `RawBrowse/Features` | One folder per feature (Browser, Zoom, Compare, RAW9, CLIP, DeepReview, CloseUps, EyeState, ModelDownloads, Settings, About), each with its model and views |
 | `RawBrowse/Infrastructure` | Image loading and caches, folder access, concurrency helpers, logging |
 | `RawBrowse/Resources` | Bundled, checksum-verified model licences |
 | `RawBrowseTests` | Swift Testing suites |

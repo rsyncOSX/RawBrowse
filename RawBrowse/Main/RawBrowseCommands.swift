@@ -10,6 +10,13 @@ struct RawBrowseCommands: Commands {
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(!viewModel.canRefreshSelectedFolder)
             Divider()
+            Button("Compare Selected", systemImage: "rectangle.split.2x1") { viewModel.compareSelected() }
+                .keyboardShortcut("k", modifiers: .command)
+                .disabled(!viewModel.canCompare)
+            Button("Show in Finder", systemImage: "folder") { viewModel.showInFinder() }
+                .keyboardShortcut("r", modifiers: [.command, .option])
+                .disabled(viewModel.selection.selectedFile == nil)
+            Divider()
             Button("Image Browser") { openWindow(id: "main-window") }
                 .keyboardShortcut("1", modifiers: .command)
         }

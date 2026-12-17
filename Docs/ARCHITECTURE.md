@@ -2,7 +2,7 @@
 
 This document explains how RawBrowse works internally: how the app is put together, who owns which state, how a folder becomes a grid of thumbnails, how CLIP search and SAM 3 Deep Review run, and where everything is stored. It is written for developers who want to change the app. File paths are relative to the repository root.
 
-Last reviewed for version 1.2.2 (December 2026).
+Last reviewed for version 1.3.0 (December 2026).
 
 ## Contents
 
@@ -96,6 +96,7 @@ Everything runs on the Mac. The only network access is the optional download of 
 | `RawBrowse/Main` | App entry point (`RawBrowseApp`), `AppDelegate` (quit handling), menu commands, the composition root `FileBrowserViewModel` (its AI actions are in `FileBrowserViewModel+AI.swift`), and `BrowserWorkspaceEnvironment`, which injects every model into a scene. |
 | `RawBrowse/Features/Browser` | Folder tree, file list, grid, selection, histogram, sidebar and the remembered-folder store. |
 | `RawBrowse/Features/Browser/Sidebar` | Sidebar view and rows, Favorites/Locations rows, Home and disk discovery, the access panel, CLIP badges and the index panel. |
+| `RawBrowse/Features/Compare` | Side-by-side comparison of two to four photos. |
 | `RawBrowse/Features/Zoom` | Zoom overlay, focus-point markers, metadata panel, XMP rating reader, display preparation (`DisplayReadyImage`). |
 | `RawBrowse/Features/RAW9` | RAW 9 adjustments, preview renderer, sidecar store, crop editor and export queue. |
 | `RawBrowse/Features/CLIP` | CLIP model loading, index files, index scope, indexing, semantic and similarity search. |
@@ -210,7 +211,7 @@ The root also implements the operations that span several features:
 | `searchByDescription()`, `findSimilar(to:)`, `findSharpest()` | The AI actions, in `FileBrowserViewModel+AI.swift`. Search and Find Similar report why they can't run (`CLIPFeatureModel.searchUnavailableReason`). Find Sharpest holds access leases for the selected files, passes CLIP labels to Deep Review and focuses the sharpest frame when the run finishes, if the selection is unchanged. |
 | `prepareForTermination()` | The quit sequence above. |
 
-The displayed file list is a single source of truth: `SelectionModel.displayedFiles` holds either the folder's files (`BrowserContentsModel.files`) or the semantic search results (`CLIPFeatureModel.semanticFiles`). The grid, Zoom navigation and Deep Review all read from it.
+The displayed file list is a single source of truth: `SelectionModel.displayedFiles` holds either the folder's files (`BrowserContentsModel.files`, sorted and filtered by `BrowserArrangement`) or the semantic search results (`CLIPFeatureModel.semanticFiles`). The grid, Zoom navigation and Deep Review all read from it.
 
 ## 5. Concurrency model
 
@@ -406,9 +407,9 @@ flowchart TD
 
 ### 8.1 Supported files
 
-`SupportedFileType` and `RawFormatRegistry` (RawParserKit) decide which files appear: the RAW formats that RawParserKit recognises (including Sony ARW and DNG), plus JPEG, TIFF and PNG. Discovery is non-recursive; subfolders appear in the sidebar.
+`SupportedFileType` and `RawFormatRegistry` (RawParserKit) decide which files appear: the RAW formats that RawParserKit recognises (including Sony ARW and DNG), plus JPEG, HEIC/HEIF, TIFF and PNG. `BrowserImageLoader` makes HEIC thumbnails itself, because RawParserKit does not handle them. Discovery is non-recursive; subfolders appear in the sidebar.
 
-`BrowserContentsModel.scan` also starts a `FolderWatcher` (FSEvents) on the folder. Changes to supported images and subfolders directly inside it call `applyDiskChange`, which lists the folder again without clearing the grid. Unchanged files keep their `BrowserFileItem.id`; rewritten files keep it too but get a new `revision`, so their cells request a new thumbnail. If the selected file was deleted, the nearest remaining file is selected and Zoom closes. Search results and the CLIP index status are not updated by the watcher.
+`BrowserContentsModel.scan` also starts a `FolderWatcher` (FSEvents) on the folder. Changes to supported images, XMP sidecars and subfolders directly inside it call `applyDiskChange`, which lists the folder again without clearing the grid. Unchanged files keep their `BrowserFileItem.id`; rewritten files keep it too but get a new `revision`, so their cells request a new thumbnail. If the selected file was deleted, the nearest remaining file is selected and Zoom closes. Search results and the CLIP index status are not updated by the watcher.
 
 ### 8.2 Thumbnail request path
 
@@ -465,6 +466,10 @@ Disk caches use `DiskCachePolicy`: it records each file's size, uses the file's 
 `SelectionModel` holds `displayedFiles`, the primary `selectedFileID` and the multi-selection `selectedFileIDs`, with an anchor for Shift-click ranges. `replaceDisplayedFiles(_:selectFirst:)` keeps the selection where possible when the list changes. Keyboard navigation in the grid and in Zoom goes through `FileBrowserViewModel.navigateSelection(by:)`.
 
 `ReviewKeyboardScope` limits keyboard shortcuts to the window they belong to, and lets text fields and sheets receive their own keys.
+
+`BrowserArrangement` holds the sort key, direction and rating filter; only the sort order is stored (`UserDefaults`). `BrowserMetadataModel` reads capture times and ratings for the open folder, four files at a time, through `BrowserFileMetadataReader`, which caches by the fingerprints of the file and its sidecar. Sorting and filtering apply only when the whole folder has been read, so thumbnails do not move during loading. `FileBrowserViewModel+Arrangement.swift` applies them (`rearrange()`) and moves a selection that was deleted or filtered out to the nearest shown file (`reconcileSelection`). Capture times compare as local text without time zones.
+
+`CompareModel` keeps the compared files, one shared scale and one shared center as a fraction of the photo, so frames of different pixel sizes show the same part; Option-drag stores a per-photo adjustment. `CompareView` draws native-size previews from `BrowserImageLoader.previewImage`. Files that leave `displayedFiles` leave the comparison.
 
 ### 10.2 Zoom
 

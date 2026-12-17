@@ -12,13 +12,14 @@ struct FolderWatcherTests {
         let change = FolderChange.make(root: "/photos", events: [
             ("/photos/a.ARW", created),
             ("/photos/a.ARW.json", created),
+            ("/photos/a.xmp", created),
             ("/photos/.hidden.jpg", created),
             ("/photos/sub/b.jpg", created),
             ("/photos/new", created | isDirectory),
             ("/photos/touched", kFSEventStreamEventFlagItemXattrMod | isDirectory),
             ("/photos/sub", kFSEventStreamEventFlagMustScanSubDirs),
         ])
-        #expect(change == FolderChange(names: ["a.ARW", "new"]))
+        #expect(change == FolderChange(names: ["a.ARW", "a.xmp", "new"]))
         #expect(FolderChange.make(root: "/photos", events: [("/", kFSEventStreamEventFlagMustScanSubDirs)]).affectsEverything)
     }
 

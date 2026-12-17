@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct RawBrowseApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var viewModel = FileBrowserViewModel()
+    @State private var viewModel = FileBrowserViewModel(arrangement: BrowserArrangement(defaults: .standard))
 
     var body: some Scene {
         Window("RawBrowse", id: "main-window") {

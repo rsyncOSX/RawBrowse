@@ -19,6 +19,9 @@ private struct BrowserWorkspaceEnvironment: ViewModifier {
             .environment(workspace.selection)
             .environment(workspace.sidebar)
             .environment(workspace.browserPresentation)
+            .environment(workspace.arrangement)
+            .environment(workspace.metadata)
+            .environment(workspace.compare)
     }
 }
 

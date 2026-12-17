@@ -12,7 +12,7 @@ struct AboutRawBrowseView: View {
         ShortcutRow(context: "Zoom", keys: "E", action: "Show or hide histogram and EXIF data"),
         ShortcutRow(context: "Zoom", keys: "A", action: "Show or hide focus point"),
         ShortcutRow(context: "Zoom", keys: "+ / -", action: "Zoom in or out"),
-        ShortcutRow(context: "Zoom", keys: "Esc", action: "Close zoom")
+        ShortcutRow(context: "Zoom", keys: "Esc", action: "Close zoom"),
     ]
 
     var body: some View {
@@ -33,7 +33,7 @@ struct AboutRawBrowseView: View {
                 }
             }
 
-            Text("Fast folder-based photo browsing with RAW, JPEG, TIFF, and PNG support, EXIF details, histogram, and focus point overlay.")
+            Text("Fast folder-based photo browsing with RAW, JPEG, HEIC, TIFF, and PNG support, EXIF details, histogram, and focus point overlay.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

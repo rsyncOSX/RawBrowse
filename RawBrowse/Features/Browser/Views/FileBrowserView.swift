@@ -14,6 +14,8 @@ struct FileBrowserView: View {
 
     @Environment(CLIPFeatureModel.self) private var clip
 
+    @Environment(CompareModel.self) private var compare
+
     @Environment(FileBrowserViewModel.self) private var viewModel
     @State private var isExportQueuePresented = false
     @FocusState private var isSearchFieldFocused: Bool
@@ -66,6 +68,12 @@ struct FileBrowserView: View {
                     .transition(.opacity)
                     .zIndex(10)
             }
+
+            if compare.isVisible {
+                CompareView()
+                    .transition(.opacity)
+                    .zIndex(11)
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
@@ -93,6 +101,18 @@ struct FileBrowserView: View {
         } message: {
             Text(catalog.catalogError ?? "Could not restore saved folders.")
         }
+        .alert("Could Not Open", isPresented: Binding(
+            get: { viewModel.externalOpenError != nil },
+            set: {
+                if !$0 {
+                    viewModel.externalOpenError = nil
+                }
+            },
+        )) {
+            Button("OK") { viewModel.externalOpenError = nil }
+        } message: {
+            Text(viewModel.externalOpenError ?? "")
+        }
         .alert("CLIP Operation Failed", isPresented: clipFailureBinding) {
             Button("OK") {
                 clip.clipFeatureError = nil
@@ -107,6 +127,7 @@ struct FileBrowserView: View {
         // Each item reads its own state (selection, exports, scanning), so a
         // selection change no longer rebuilds the whole browser view.
         ToolbarItemGroup {
+            ArrangementMenu()
             ObservationScope {
                 Button("Exports (\(exports.outstandingCount))", systemImage: exports.failures.isEmpty ? "square.and.arrow.up" : "exclamationmark.triangle") {
                     isExportQueuePresented = true

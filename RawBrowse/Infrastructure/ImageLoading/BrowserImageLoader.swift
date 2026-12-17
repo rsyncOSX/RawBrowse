@@ -147,10 +147,7 @@ actor BrowserImageLoader {
             }
 
             let parserTiming = BrowserPerformance.begin("thumbnail.parser", url, details: ["target_pixels": String(boundedTargetSize)])
-            let parsedImage = await RawParserKit.RawImageLoader.shared.thumbnail(
-                for: url,
-                maxPixelSize: boundedTargetSize,
-            )
+            let parsedImage = await Self.decodeThumbnail(for: url, maxPixelSize: boundedTargetSize)
             parserTiming?.end(parsedImage == nil ? "failed" : "image")
             // Never cache a file that was still being copied as its finished version.
             guard let image = parsedImage, !Task.isCancelled, generation == cacheGeneration,
@@ -369,6 +366,37 @@ actor BrowserImageLoader {
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard !Task.isCancelled else { return nil }
         return context.makeImage()
+    }
+
+    /// RawParserKit does not treat HEIC as a finished image and would use only
+    /// an embedded thumbnail, which many HEIC files lack.
+    private nonisolated static func decodeThumbnail(for url: URL, maxPixelSize: Int) async -> NSImage? {
+        guard ["heic", "heif"].contains(url.pathExtension.lowercased()) else {
+            return await RawParserKit.RawImageLoader.shared.thumbnail(for: url, maxPixelSize: maxPixelSize)
+        }
+        return await Task.detached(priority: .utility) {
+            heicThumbnail(from: url, maxPixelSize: maxPixelSize)
+                .map { NSImage(cgImage: $0, size: NSSize(width: $0.width, height: $0.height)) }
+        }.value
+    }
+
+    /// Uses the embedded thumbnail when it is large enough. ImageIO returns
+    /// nothing for a HEIC without one unless told to decode the full image.
+    private nonisolated static func heicThumbnail(from url: URL, maxPixelSize: Int) -> CGImage? {
+        if let embedded = OrientationNormalizedImageLoader.loadEmbeddedThumbnail(from: url, maxPixelSize: maxPixelSize),
+           max(embedded.width, embedded.height) >= maxPixelSize
+        {
+            return embedded
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceShouldCache: false,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+            .flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, options as CFDictionary) }
     }
 
     private nonisolated static func loadCGImage(from url: URL) async -> CGImage? {

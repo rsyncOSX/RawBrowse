@@ -14,6 +14,12 @@ struct BrowserGridView: View {
 
     @Environment(DeepReviewModel.self) private var deepReview
 
+    @Environment(BrowserArrangement.self) private var arrangement
+
+    @Environment(BrowserMetadataModel.self) private var metadata
+
+    @Environment(CompareModel.self) private var compare
+
     @Environment(FileBrowserViewModel.self) private var viewModel
     @FocusState private var isFocused: Bool
     @State private var horizontalThumbnailCount = 1
@@ -25,7 +31,7 @@ struct BrowserGridView: View {
 
     private var columns: [GridItem] {
         [
-            GridItem(.adaptive(minimum: thumbnailMinimumWidth, maximum: thumbnailMaximumWidth), spacing: gridSpacing)
+            GridItem(.adaptive(minimum: thumbnailMinimumWidth, maximum: thumbnailMaximumWidth), spacing: gridSpacing),
         ]
     }
 
@@ -43,6 +49,7 @@ struct BrowserGridView: View {
                             displayPath: clip.isShowingSemanticResults ? file.url.path : nil,
                             showsRAW9Badge: clip.isShowingSemanticResults,
                             assessment: assessments[file.id],
+                            rating: metadata.metadata[file.url]?.rating ?? 0,
                         )
                         .onTapGesture {
                             select(file)
@@ -79,6 +86,14 @@ struct BrowserGridView: View {
                                 }
                             }
                         }
+                    } else if viewModel.hiddenFileCount > 0 {
+                        ContentUnavailableView {
+                            Label("No Matching Photos", systemImage: "line.3.horizontal.decrease.circle")
+                        } description: {
+                            Text("The rating filter hides all \(viewModel.hiddenFileCount) photos in this folder.")
+                        } actions: {
+                            Button("Show All") { arrangement.showAll() }
+                        }
                     } else if clip.isShowingSimilarityResults {
                         ContentUnavailableView(
                             "No Similar Images",
@@ -93,7 +108,7 @@ struct BrowserGridView: View {
                                 : "sparkle.magnifyingglass",
                             description: Text(
                                 clip.semanticSearchQuery.isEmpty
-                                    ? "This folder has no RAW, JPEG, TIFF, or PNG files. Open its subfolders with the arrow in the sidebar."
+                                    ? "This folder has no RAW, JPEG, HEIC, TIFF, or PNG files. Open its subfolders with the arrow in the sidebar."
                                     : "Try a different description.",
                             ),
                         )
@@ -110,7 +125,17 @@ struct BrowserGridView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ObservationScope {
                 HStack(spacing: 12) {
-                    Text("\(selection.displayedFiles.count) images")
+                    if viewModel.hiddenFileCount > 0 {
+                        Text("\(selection.displayedFiles.count) of \(contents.files.count) images")
+                        Button("Show All") { arrangement.showAll() }
+                            .help("Clear the rating filter")
+                    } else {
+                        Text("\(selection.displayedFiles.count) images")
+                    }
+                    if metadata.isLoading, arrangement.needsMetadata {
+                        ProgressView().controlSize(.mini)
+                            .help("Reading capture times and ratings")
+                    }
                     Divider().frame(height: 14)
                     Text("\(selection.selectedFileIDs.count) selected")
                     Spacer()
@@ -119,6 +144,9 @@ struct BrowserGridView: View {
                             clip.clearSemanticSearchResults()
                         }
                     }
+                    Button("Compare", systemImage: "rectangle.split.2x1", action: viewModel.compareSelected)
+                        .disabled(!viewModel.canCompare)
+                        .help("Show two to four selected photos side by side (⌘K)")
                     findSharpestControl
                 }
                 .font(.callout)
@@ -135,6 +163,13 @@ struct BrowserGridView: View {
             isFocused = true
         }
         .onChange(of: zoomPresentation.zoomOverlayVisible) { _, isVisible in
+            guard !isVisible else { return }
+            Task { @MainActor in
+                await Task.yield()
+                isFocused = true
+            }
+        }
+        .onChange(of: compare.isVisible) { _, isVisible in
             guard !isVisible else { return }
             Task { @MainActor in
                 await Task.yield()
@@ -208,6 +243,24 @@ struct BrowserGridView: View {
         if selection.selectedFileIDs.contains(file.id), viewModel.isFindSharpestAvailable {
             Button("Find Sharpest", systemImage: "sparkle.magnifyingglass", action: viewModel.findSharpest)
                 .disabled(!viewModel.canFindSharpest)
+        }
+        if selection.selectedFileIDs.contains(file.id), viewModel.canCompare {
+            Button("Compare", systemImage: "rectangle.split.2x1", action: viewModel.compareSelected)
+        }
+        Divider()
+        Button("Show in Finder", systemImage: "folder") { viewModel.showInFinder(file) }
+        Menu("Open With") {
+            ForEach(ExternalApplications.applications(for: file.url)) { application in
+                Button {
+                    viewModel.open(viewModel.actionFiles(for: file), with: application)
+                } label: {
+                    Label {
+                        Text(application.isDefault ? "\(application.name) (default)" : application.name)
+                    } icon: {
+                        Image(nsImage: application.icon)
+                    }
+                }
+            }
         }
     }
 
