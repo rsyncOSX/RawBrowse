@@ -73,6 +73,29 @@ final class SelectionModel {
         }
     }
 
+    /// Adds or removes a photo without changing the current one, as the zoom
+    /// filmstrip does: the zoomed photo stays on screen and stays selected.
+    func toggleFileSelectionKeepingCurrent(_ file: BrowserFileItem) {
+        guard file.id != selectedFileID else { return }
+        if selectedFileIDs.contains(file.id) {
+            selectedFileIDs.remove(file.id)
+        } else {
+            selectedFileIDs.insert(file.id)
+        }
+        if let current = selectedFileID {
+            selectedFileIDs.insert(current)
+        }
+    }
+
+    /// Selects every photo from the current one to `file`, keeping the current one.
+    func extendFileSelectionKeepingCurrent(to file: BrowserFileItem) {
+        guard let current = selectedFile,
+              let currentIndex = displayedFiles.firstIndex(of: current),
+              let targetIndex = displayedFiles.firstIndex(of: file) else { return }
+        let bounds = min(currentIndex, targetIndex) ... max(currentIndex, targetIndex)
+        selectedFileIDs = Set(displayedFiles[bounds].map(\.id))
+    }
+
     func extendFileSelection(to file: BrowserFileItem) {
         guard let anchorID = selectionAnchorFileID ?? selectedFileID,
               let anchorIndex = displayedFiles.firstIndex(where: { $0.id == anchorID }),

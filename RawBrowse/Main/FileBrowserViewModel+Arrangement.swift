@@ -72,13 +72,16 @@ extension FileBrowserViewModel {
 
     // MARK: - Compare
 
+    /// Also from Zoom, where the filmstrip selects the photos; Zoom closes first.
     var canCompare: Bool {
-        CompareModel.allowedCounts.contains(selection.selectedFiles.count)
-            && !zoom.presentation.zoomOverlayVisible && !compare.isVisible
+        CompareModel.allowedCounts.contains(selection.selectedFiles.count) && !compare.isVisible
     }
 
     func compareSelected() {
         guard canCompare else { return }
+        if zoom.presentation.zoomOverlayVisible {
+            zoom.closeZoom()
+        }
         compare.open(selection.selectedFiles)
     }
 

@@ -46,19 +46,34 @@ struct CompareModelTests {
     }
 
     @Test
-    func `Position is shared except for photos moved on their own`() {
+    func `Zoom is shared and each photo pans on its own`() {
         let compare = CompareModel()
         compare.open(Array(files.prefix(2)))
         compare.setScale(4)
-        compare.setCenter(CGPoint(x: 0.4, y: 0.5))
-        compare.setCenter(CGPoint(x: 0.5, y: 0.6), only: files[1].id)
-        compare.setCenter(CGPoint(x: 0.3, y: 0.5))
+        compare.setCenter(CGPoint(x: 0.3, y: 0.5), for: files[0].id)
+        compare.setCenter(CGPoint(x: 0.5, y: 0.6), for: files[1].id)
         #expect(compare.center(for: files[0].id) == CGPoint(x: 0.3, y: 0.5))
-        #expect(abs(compare.center(for: files[1].id).x - 0.4) < 0.0001)
-        #expect(abs(compare.center(for: files[1].id).y - 0.6) < 0.0001)
+        #expect(compare.center(for: files[1].id) == CGPoint(x: 0.5, y: 0.6))
+        compare.setScale(8)
+        #expect(compare.center(for: files[0].id) == CGPoint(x: 0.3, y: 0.5))
         compare.setScale(0.5)
         #expect(compare.scale == 1)
-        #expect(compare.adjustments.isEmpty)
+        #expect(compare.centers.isEmpty)
+    }
+
+    @Test
+    func `Filmstrip selection keeps the zoomed photo`() {
+        let selection = SelectionModel()
+        selection.replaceDisplayedFiles(files)
+        selection.selectOnlyFile(files[2])
+        selection.toggleFileSelectionKeepingCurrent(files[0])
+        #expect(selection.selectedFileID == files[2].id)
+        #expect(selection.selectedFileIDs == [files[0].id, files[2].id])
+        selection.toggleFileSelectionKeepingCurrent(files[2])
+        #expect(selection.selectedFileIDs == [files[0].id, files[2].id])
+        selection.extendFileSelectionKeepingCurrent(to: files[4])
+        #expect(selection.selectedFileID == files[2].id)
+        #expect(selection.selectedFileIDs == Set(files[2 ... 4].map(\.id)))
     }
 
     @Test

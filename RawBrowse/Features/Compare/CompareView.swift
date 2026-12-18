@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Full-window comparison of two to four photos. Pan and zoom apply to all of
-/// them; an Option-drag moves one photo to line it up with the others.
+/// Full-window comparison of two to four photos. Zoom applies to all of them;
+/// each photo is dragged on its own.
 struct CompareView: View {
     @Environment(CompareModel.self) private var compare
     @FocusState private var isFocused: Bool
@@ -54,7 +54,7 @@ struct CompareView: View {
 
     private var controls: some View {
         HStack(spacing: 14) {
-            Text("Drag to move all photos, Option-drag to move one")
+            Text("Zoom applies to all photos, drag to move each one")
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.6))
                 .lineLimit(1)
@@ -63,7 +63,7 @@ struct CompareView: View {
                 .disabled(compare.scale <= 1)
                 .help("Zoom out (−)")
             Button("Fit", systemImage: "1.magnifyingglass") { withAnimation(.snappy) { compare.fit() } }
-                .help("Fit all photos and line them up again (0)")
+                .help("Fit all photos and center them again (0)")
             Button("Zoom In", systemImage: "plus.magnifyingglass") { zoom(by: 1.5) }
                 .disabled(compare.scale >= CompareModel.maximumScale)
                 .help("Zoom in (+)")
@@ -90,7 +90,6 @@ private struct ComparePane: View {
     @State private var image: CGImage?
     @State private var isUnavailable = false
     @State private var dragStart: CGPoint?
-    @State private var dragMovesOne = false
     @State private var magnifyStart: CGFloat?
 
     var body: some View {
@@ -174,7 +173,6 @@ private struct ComparePane: View {
                 let content = contentSize(of: image, in: pane)
                 guard content.width > 0, content.height > 0 else { return }
                 if dragStart == nil {
-                    dragMovesOne = NSEvent.modifierFlags.contains(.option)
                     dragStart = CompareModel.clampedCenter(compare.center(for: file.id), content: content, pane: pane)
                 }
                 guard let start = dragStart else { return }
@@ -183,13 +181,7 @@ private struct ComparePane: View {
                             y: start.y - value.translation.height / content.height),
                     content: content, pane: pane,
                 )
-                if dragMovesOne {
-                    compare.setCenter(moved, only: file.id)
-                } else {
-                    // This photo follows the pointer even if it was moved on its own before.
-                    let own = compare.adjustments[file.id] ?? .zero
-                    compare.setCenter(CGPoint(x: moved.x - own.width, y: moved.y - own.height))
-                }
+                compare.setCenter(moved, for: file.id)
             }
             .onEnded { _ in dragStart = nil }
     }

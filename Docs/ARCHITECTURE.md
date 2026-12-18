@@ -469,7 +469,7 @@ Disk caches use `DiskCachePolicy`: it records each file's size, uses the file's 
 
 `BrowserArrangement` holds the sort key, direction and rating filter; only the sort order is stored (`UserDefaults`). `BrowserMetadataModel` reads capture times and ratings for the open folder, four files at a time, through `BrowserFileMetadataReader`, which caches by the fingerprints of the file and its sidecar. Sorting and filtering apply only when the whole folder has been read, so thumbnails do not move during loading. `FileBrowserViewModel+Arrangement.swift` applies them (`rearrange()`) and moves a selection that was deleted or filtered out to the nearest shown file (`reconcileSelection`). Capture times compare as local text without time zones.
 
-`CompareModel` keeps the compared files, one shared scale and one shared center as a fraction of the photo, so frames of different pixel sizes show the same part; Option-drag stores a per-photo adjustment. `CompareView` draws native-size previews from `BrowserImageLoader.previewImage`. Files that leave `displayedFiles` leave the comparison.
+`CompareModel` keeps the compared files, one shared scale and a center per photo as a fraction of its size, so each photo pans on its own. The zoom filmstrip adds photos to the selection with `toggleFileSelectionKeepingCurrent` / `extendFileSelectionKeepingCurrent`, which keep the zoomed photo current; `compareSelected` closes Zoom before opening the comparison. `CompareView` draws native-size previews from `BrowserImageLoader.previewImage`. Files that leave `displayedFiles` leave the comparison.
 
 ### 10.2 Zoom
 

@@ -2,7 +2,8 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// Two to four photos shown side by side with the same zoom and position.
+/// Two to four photos shown side by side at the same zoom. Each photo pans on
+/// its own, to look at the same subject even when it moved between frames.
 @Observable @MainActor
 final class CompareModel {
     static let allowedCounts = 2 ... 4
@@ -10,11 +11,9 @@ final class CompareModel {
 
     private(set) var files: [BrowserFileItem] = []
     private(set) var scale: CGFloat = 1
-    /// The point of every photo shown mid-pane, as a fraction of its size, so
-    /// frames with different pixel sizes still show the same part.
-    private(set) var center = CompareModel.middle
-    /// Moves of single photos, to line up a subject that moved between frames.
-    private(set) var adjustments: [BrowserFileItem.ID: CGSize] = [:]
+    /// The point of each photo shown mid-pane, as a fraction of its size.
+    /// Photos not moved yet show their middle.
+    private(set) var centers: [BrowserFileItem.ID: CGPoint] = [:]
 
     private static let middle = CGPoint(x: 0.5, y: 0.5)
 
@@ -42,13 +41,13 @@ final class CompareModel {
             close()
         } else {
             files = kept
+            centers = centers.filter { id, _ in kept.contains { $0.id == id } }
         }
     }
 
     func fit() {
         scale = 1
-        center = Self.middle
-        adjustments = [:]
+        centers = [:]
     }
 
     func setScale(_ value: CGFloat) {
@@ -59,18 +58,12 @@ final class CompareModel {
     }
 
     func center(for id: BrowserFileItem.ID) -> CGPoint {
-        let adjustment = adjustments[id] ?? .zero
-        return CGPoint(x: center.x + adjustment.width, y: center.y + adjustment.height)
-    }
-
-    /// Centers all photos on one point.
-    func setCenter(_ point: CGPoint) {
-        center = CGPoint(x: min(max(point.x, 0), 1), y: min(max(point.y, 0), 1))
+        centers[id] ?? Self.middle
     }
 
     /// Centers one photo on a point and leaves the others where they are.
-    func setCenter(_ point: CGPoint, only id: BrowserFileItem.ID) {
-        adjustments[id] = CGSize(width: point.x - center.x, height: point.y - center.y)
+    func setCenter(_ point: CGPoint, for id: BrowserFileItem.ID) {
+        centers[id] = CGPoint(x: min(max(point.x, 0), 1), y: min(max(point.y, 0), 1))
     }
 
     /// Keeps the photo's edges outside the pane, or centers it when it fits.
