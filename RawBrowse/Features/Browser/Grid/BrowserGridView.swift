@@ -63,6 +63,13 @@ struct BrowserGridView: View {
                     }
                 }
                 .padding(gridPadding)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .top)
+                // Behind the cells, so it only gets clicks that miss them.
+                .background {
+                    Color.clear
+                        .contentShape(.rect)
+                        .onTapGesture(perform: clearSelection)
+                }
             }
             .onAppear {
                 updateHorizontalThumbnailCount(for: geometry.size.width)
@@ -271,6 +278,14 @@ struct BrowserGridView: View {
         return {
             files.map { NSItemProvider(object: $0.url as NSURL) }
         }
+    }
+
+    /// A click next to the thumbnails. With Command or Shift held the user is
+    /// still picking photos, so a near miss keeps the selection, as in Finder.
+    private func clearSelection() {
+        isFocused = true
+        guard NSEvent.modifierFlags.isDisjoint(with: [.shift, .command]) else { return }
+        selection.clear()
     }
 
     private func select(_ file: BrowserFileItem) {

@@ -10,6 +10,9 @@ final class CompareModel {
     static let maximumScale: CGFloat = 16
 
     private(set) var files: [BrowserFileItem] = []
+    /// Shows developed RAW instead of the camera previews. Each comparison
+    /// starts with the previews, because developing takes seconds per photo.
+    private(set) var showsRAW = false
     private(set) var scale: CGFloat = 1
     /// The point of each photo shown mid-pane, as a fraction of its size.
     /// Photos not moved yet show their middle.
@@ -24,12 +27,24 @@ final class CompareModel {
     func open(_ files: [BrowserFileItem]) {
         guard Self.allowedCounts.contains(files.count) else { return }
         self.files = files
+        showsRAW = false
         fit()
     }
 
     func close() {
         files = []
+        showsRAW = false
         fit()
+    }
+
+    /// At least one compared photo is a RAW file.
+    var canShowRAW: Bool {
+        files.contains { !SupportedFileType.isRenderedImage($0.url) }
+    }
+
+    func setShowsRAW(_ value: Bool) {
+        guard !value || canShowRAW else { return }
+        showsRAW = value
     }
 
     /// Drops photos that are gone or were set aside; one photo alone is no

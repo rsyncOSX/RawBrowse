@@ -40,8 +40,13 @@ final class SelectionModel {
         selectionAnchorFileID = nil
     }
 
+    /// With nothing selected, any arrow key starts at the first photo.
     @discardableResult
     func navigateSelection(by delta: Int) -> BrowserFileItem? {
+        if selectedFileIDs.isEmpty, selectedFile == nil, let first = displayedFiles.first {
+            selectOnlyFile(first)
+            return first
+        }
         guard let selectedFile, let index = displayedFiles.firstIndex(of: selectedFile),
               displayedFiles.indices.contains(index + delta) else { return nil }
         let next = displayedFiles[index + delta]

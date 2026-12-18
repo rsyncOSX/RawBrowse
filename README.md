@@ -36,6 +36,8 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## What's new in 1.3.1
 
+- **RAW in Compare**: click **RAW** (or press R) to develop the compared RAW files. Photos with saved RAW 9 adjustments show them; the others use the decoder's defaults. J returns to the camera previews.
+- **Clear the selection**: click outside the thumbnails in the grid to deselect all photos.
 - **Pick photos to compare in zoom**: Command-click or Shift-click thumbnails in the zoom view's thumbnail row to select more photos. The photo on screen stays selected, and the other selected thumbnails get a white border. With two to four selected, click **Compare** below the row or press ⌘K.
 - **Pan each compared photo on its own**: in Compare, zoom still applies to all photos, but dragging now moves only the photo under the pointer, so you can look at the same subject even when it moved between frames. Fit (0) centers them all again.
 
@@ -136,14 +138,14 @@ This is why RawBrowse asks once for your home folder and for each disk, instead 
 
 ## Browsing and viewing
 
-- **Grid**: thumbnails for every supported file in the selected folder. Select with click, ⌘-click and ⇧-click, or the arrow keys.
+- **Grid**: thumbnails for every supported file in the selected folder. Select with click, ⌘-click and ⇧-click, or the arrow keys. Click outside the thumbnails to clear the selection.
 - **Zoom**: press Return to open the selected photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A). A row of small thumbnails at the bottom marks the photo on screen and shows its name and position; scroll it and click a thumbnail to jump to that photo. Press P to hide everything but the photo.
 - **Clipping warnings**: markers in the histogram's top corners light up when shadows (blue, left) or highlights (red, right) are clipped, and show the share of clipped pixels. A highlight counts as clipped when any color channel is at full white; a shadow when all channels are black. Clipping below 0.05 % of the image, such as a catchlight, is ignored.
 - **Metadata**: camera, lens, exposure, ISO, dimensions and focus point.
 - **Ratings**: star ratings and rejects written by other editors are shown read-only, from `IMG.xmp` or `IMG.ARW.xmp` sidecars and from XMP embedded in JPEG, HEIC, TIFF and DNG. They show in zoom and on the thumbnails, and update when another editor changes a sidecar. RawBrowse never writes XMP.
 - **JPEG sidecars**: when a RAW file has a matching `.jpg` next to it, that JPEG is used for the full preview.
 - **Sort and filter**: the toolbar's **Sort and Filter** menu orders the open folder by name or capture time (the camera's clock, including fractions of a second) and filters it by star rating. Photos without a capture time come last. The sort order is remembered; filters are cleared when you quit. Search results keep their own order.
-- **Compare**: with two to four photos selected, in the grid or by Command-click or Shift-click in the zoom filmstrip, **Compare** (⌘K) shows their camera previews side by side. Pinch, + and − zoom all of them together; drag moves each photo on its own. Double-click switches between actual pixels and fit. The × on a photo sets it aside, without changing the file, until one is left. RAW 9 edits are not shown here.
+- **Compare**: with two to four photos selected, in the grid or by Command-click or Shift-click in the zoom filmstrip, **Compare** (⌘K) shows their camera previews side by side. Pinch, + and − zoom all of them together; drag moves each photo on its own. Double-click switches between actual pixels and fit. The × on a photo sets it aside, without changing the file, until one is left. **RAW** (R) develops the RAW files at full size, with the RAW 9 settings saved next to each photo or the decoder's defaults when there are none; the line above each photo says which. J shows the camera previews again.
 - **Other apps**: right-click a photo and choose **Show in Finder** (⌥⌘R) or **Open With**. If the photo is part of the selection, all selected photos are included.
 - **Copy**: **Edit › Copy** (⌘C) copies the selected originals (or the photo shown in zoom) so you can paste them in Finder.
 - **Close-ups**: inspect manual close-ups, detected faces and animal landmarks across the selected photos. Each detected face shows whether its eyes look open (green), closed (red) or unclear.
@@ -235,6 +237,7 @@ To compare frames yourself, press Return to open zoom, press S to show the subje
 | Grid, Zoom | ⌥⌘R | Show in Finder |
 | Compare | + / − / 0 | Zoom all photos in / out / fit |
 | Compare | Drag | Move one photo |
+| Compare | R / J | Developed RAW / camera previews |
 | Compare | Esc | Close the comparison |
 | Grid, Zoom | ⌘C | Copy originals for pasting in Finder |
 | Zoom | Arrow keys | Next / previous photo |

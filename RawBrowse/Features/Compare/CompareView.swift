@@ -31,11 +31,13 @@ struct CompareView: View {
             compare.close()
             return .handled
         }
-        .onKeyPress(characters: CharacterSet(charactersIn: "+-0xX")) { press in
+        .onKeyPress(characters: CharacterSet(charactersIn: "+-0xXjJrR")) { press in
             switch press.characters {
             case "+": zoom(by: 1.5)
             case "-": zoom(by: 1 / 1.5)
             case "0": withAnimation(.snappy) { compare.fit() }
+            case "j", "J": compare.setShowsRAW(false)
+            case "r", "R": compare.setShowsRAW(true)
             default: compare.close()
             }
             return .handled
@@ -59,6 +61,13 @@ struct CompareView: View {
                 .foregroundStyle(.white.opacity(0.6))
                 .lineLimit(1)
             Spacer()
+            Toggle("RAW", isOn: Binding(get: { compare.showsRAW }, set: { compare.setShowsRAW($0) }))
+                .toggleStyle(.button)
+                .buttonStyle(.bordered)
+                .labelStyle(.titleOnly)
+                .font(.callout)
+                .disabled(!compare.canShowRAW)
+                .help("Develop the RAW files with their saved RAW 9 settings, or the defaults (R). Press J for the camera previews.")
             Button("Zoom Out", systemImage: "minus.magnifyingglass") { zoom(by: 1 / 1.5) }
                 .disabled(compare.scale <= 1)
                 .help("Zoom out (−)")
@@ -85,10 +94,14 @@ private struct ComparePane: View {
     @Environment(BrowserMetadataModel.self) private var metadata
     @Environment(DeepReviewModel.self) private var deepReview
     @Environment(FileBrowserViewModel.self) private var viewModel
+    @Environment(RAW9EditingSession.self) private var raw9
+    @Environment(SettingsModel.self) private var settingsModel
     let file: BrowserFileItem
 
-    @State private var image: CGImage?
+    @State private var loaded: CompareImage?
+    @State private var isLoading = false
     @State private var isUnavailable = false
+    @State private var developmentError: String?
     @State private var dragStart: CGPoint?
     @State private var magnifyStart: CGFloat?
 
@@ -106,15 +119,52 @@ private struct ComparePane: View {
             }
         }
         .background(Color(white: 0.08))
-        .task(id: ThumbnailRequest(url: file.url, targetSize: 1)) {
-            isUnavailable = false
-            let loaded = await BrowserImageLoader.shared.previewImage(for: file.url)
-            guard !Task.isCancelled else { return }
-            image = loaded
-            isUnavailable = loaded == nil
+        .task(id: LoadRequest(photo: ThumbnailRequest(url: file.url, targetSize: 1), developsRAW: developsRAW)) {
+            await load()
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(file.name)
+    }
+
+    private struct LoadRequest: Hashable {
+        let photo: ThumbnailRequest
+        let developsRAW: Bool
+    }
+
+    private var image: CGImage? {
+        loaded?.image
+    }
+
+    private var developsRAW: Bool {
+        compare.showsRAW && !SupportedFileType.isRenderedImage(file.url)
+    }
+
+    /// The photo already on screen stays until the new one is ready.
+    private func load() async {
+        isUnavailable = false
+        developmentError = nil
+        isLoading = true
+        if developsRAW {
+            do {
+                let developed = try await CompareImageLoader().develop(
+                    file.url, unsaved: raw9.adjustmentsSnapshot(for: file.url),
+                    bitDepth: settingsModel.values.rawPreviewBitDepth,
+                )
+                guard !Task.isCancelled else { return }
+                loaded = developed
+                isLoading = false
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                developmentError = error.localizedDescription
+            }
+        }
+        // Also when development failed, so the pane is not left empty.
+        let preview = await BrowserImageLoader.shared.previewImage(for: file.url)
+        guard !Task.isCancelled else { return }
+        loaded = preview.map { CompareImage(image: $0, source: .preview) }
+        isUnavailable = preview == nil
+        isLoading = false
     }
 
     @ViewBuilder
@@ -144,6 +194,7 @@ private struct ComparePane: View {
             if let assessment = deepReview.deepAIReviewController.latestAssessmentsByFileID[file.id] {
                 DeepAIReviewVerdictBadge(assessment: assessment)
             }
+            developmentStatus
             Spacer(minLength: 4)
             Button("Open in Zoom", systemImage: "arrow.up.left.and.arrow.down.right") {
                 compare.close()
@@ -159,6 +210,51 @@ private struct ComparePane: View {
         .foregroundStyle(.white.opacity(0.85))
         .padding(.horizontal, 10)
         .frame(height: 28)
+    }
+
+    /// What the RAW button did for this photo: at work, which settings, or why not.
+    @ViewBuilder
+    private var developmentStatus: some View {
+        if developsRAW {
+            if isLoading {
+                ProgressView()
+                    .controlSize(.mini)
+                    .accessibilityLabel("Developing RAW")
+            } else if let developmentError {
+                Label("RAW failed, showing JPG", systemImage: "exclamationmark.triangle")
+                    .labelStyle(.titleAndIcon)
+                    .foregroundStyle(.orange)
+                    .lineLimit(1)
+                    .help(developmentError)
+            } else if let source = loaded?.source {
+                developmentLabel(for: source)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func developmentLabel(for source: CompareImage.Source) -> some View {
+        switch source {
+        case .preview:
+            EmptyView()
+
+        case .raw:
+            Text("RAW")
+                .help("This Mac's RAW 9 decoder does not support this photo")
+
+        case .raw9(.saved):
+            Text("RAW 9 · Saved settings")
+
+        case .raw9(.defaults):
+            Text("RAW 9 · Default settings")
+
+        case .raw9(.unreadableSidecar):
+            Label("RAW 9 · Default settings", systemImage: "exclamationmark.triangle")
+                .labelStyle(.titleAndIcon)
+                .foregroundStyle(.orange)
+                .help("The saved RAW 9 settings could not be read")
+        }
     }
 
     private func contentSize(of image: CGImage, in pane: CGSize) -> CGSize {

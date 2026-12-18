@@ -62,6 +62,82 @@ struct CompareModelTests {
     }
 
     @Test
+    func `RAW needs a RAW file and starts off in each comparison`() {
+        let compare = CompareModel()
+        compare.open(Array(files.prefix(2)))
+        compare.setShowsRAW(true)
+        #expect(!compare.showsRAW)
+        let raw = BrowserFileItem(url: URL(filePath: "/tmp/compare.arw"))
+        compare.open([files[0], raw])
+        compare.setShowsRAW(true)
+        #expect(compare.showsRAW)
+        compare.close()
+        compare.open([files[0], raw])
+        #expect(!compare.showsRAW)
+    }
+
+    @Test
+    func `RAW uses unsaved edits, then the sidecar, then defaults`() async throws {
+        let url = URL(filePath: "/tmp/compare.arw")
+        let saved = RAW9Adjustments(exposure: 1)
+        let unsaved = RAW9Adjustments(exposure: 2)
+        let pixel = try Self.image(width: 1)
+
+        func develop(sidecar: Result<RAW9Adjustments?, any Error>, unsaved: RAW9Adjustments? = nil,
+                     rendering expected: RAW9Adjustments) async throws -> CompareImage.Source
+        {
+            let loader = CompareImageLoader(
+                supportsRAW9: { _ in true },
+                loadSidecar: { _ in try sidecar.get() },
+                renderRAW9: { _, adjustments, _ in
+                    #expect(adjustments == expected)
+                    return pixel
+                },
+                renderRAW: { _ in throw CocoaError(.featureUnsupported) },
+            )
+            return try await loader.develop(url, unsaved: unsaved, bitDepth: .eightBit).source
+        }
+
+        #expect(try await develop(sidecar: .success(saved), rendering: saved) == .raw9(.saved))
+        #expect(try await develop(sidecar: .success(saved), unsaved: unsaved, rendering: unsaved) == .raw9(.saved))
+        #expect(try await develop(sidecar: .success(nil), rendering: RAW9Adjustments()) == .raw9(.defaults))
+        #expect(try await develop(sidecar: .failure(CocoaError(.fileReadCorruptFile)), rendering: RAW9Adjustments())
+            == .raw9(.unreadableSidecar))
+    }
+
+    @Test
+    func `RAW without RAW 9 support uses the other decoder`() async throws {
+        let pixel = try Self.image(width: 3)
+        let loader = CompareImageLoader(supportsRAW9: { _ in false },
+                                        loadSidecar: { _ in throw CocoaError(.featureUnsupported) },
+                                        renderRAW9: { _, _, _ in throw CocoaError(.featureUnsupported) },
+                                        renderRAW: { _ in pixel })
+        let result = try await loader.develop(URL(filePath: "/tmp/compare.nef"), unsaved: nil, bitDepth: .eightBit)
+        #expect(result.source == .raw)
+        #expect(result.image.width == 3)
+    }
+
+    private static func image(width: Int) throws -> CGImage {
+        let context = try #require(CGContext(data: nil, width: width, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        return try #require(context.makeImage())
+    }
+
+    @Test
+    func `Arrow keys start at the first photo after clearing the selection`() {
+        let selection = SelectionModel()
+        selection.replaceDisplayedFiles(files)
+        selection.selectOnlyFile(files[2])
+        selection.clear()
+        #expect(selection.selectedFiles.isEmpty)
+        #expect(selection.selectedFile == nil)
+        selection.navigateSelection(by: 1)
+        #expect(selection.selectedFileIDs == [files[0].id])
+        #expect(selection.selectedFileID == files[0].id)
+    }
+
+    @Test
     func `Filmstrip selection keeps the zoomed photo`() {
         let selection = SelectionModel()
         selection.replaceDisplayedFiles(files)
