@@ -15,6 +15,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## Contents
 
+- [What's new in 1.3.1](#whats-new-in-131)
 - [What's new in 1.3.0](#whats-new-in-130)
 - [What's new in 1.2.2](#whats-new-in-122)
 - [What's new in 1.2.1](#whats-new-in-121)
@@ -32,6 +33,11 @@ RawBrowse never changes your original photos and never uploads them.
 - [Documentation](#documentation)
 - [Swift package dependencies](#swift-package-dependencies)
 - [Project layout](#project-layout)
+
+## What's new in 1.3.1
+
+- **Pick photos to compare in zoom**: Command-click or Shift-click thumbnails in the zoom view's thumbnail row to select more photos. The photo on screen stays selected, and the other selected thumbnails get a white border. With two to four selected, click **Compare** below the row or press ⌘K.
+- **Pan each compared photo on its own**: in Compare, zoom still applies to all photos, but dragging now moves only the photo under the pointer, so you can look at the same subject even when it moved between frames. Fit (0) centers them all again.
 
 ## What's new in 1.3.0
 
@@ -55,7 +61,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ### Zoom
 
-- **Thumbnail row**: a small scrollable row at the bottom of the zoom view marks the photo on screen and shows its name and position, such as "12 of 240". Click a thumbnail to jump to that photo.
+- **Thumbnail row**: a small scrollable row at the bottom of the zoom view marks the photo on screen and shows its name and position, such as "12 of 240". Click a thumbnail to jump to that photo; Command-click or Shift-click selects more photos to compare.
 
 ### Sidebar
 
@@ -224,9 +230,11 @@ To compare frames yourself, press Return to open zoom, press S to show the subje
 | Sidebar | ↑ ↓ / ← → | Move between folders / collapse and expand |
 | Grid | Arrow keys, N, P | Change selection |
 | Grid | Return | Open in zoom |
-| Grid | ⌘K | Compare two to four selected photos |
+| Grid, Zoom | ⌘K | Compare two to four selected photos |
+| Zoom | ⌘-click / ⇧-click thumbnail | Select more photos to compare |
 | Grid, Zoom | ⌥⌘R | Show in Finder |
-| Compare | + / − / 0 | Zoom in / out / fit |
+| Compare | + / − / 0 | Zoom all photos in / out / fit |
+| Compare | Drag | Move one photo |
 | Compare | Esc | Close the comparison |
 | Grid, Zoom | ⌘C | Copy originals for pasting in Finder |
 | Zoom | Arrow keys | Next / previous photo |
