@@ -80,8 +80,11 @@ struct BrowserZoomOverlayView: View {
     @State private var viewportSize: CGSize = .zero
     @State private var subjectOutline: CGImage?
     @State private var showSubjectOutline = false
-    @State private var isImageOnlyPreview = false
     @State private var isLoadingSubjectOutline = false
+
+    private var isImageOnlyPreview: Bool {
+        zoomPresentation.isImageOnlyPreview
+    }
 
     private var subjectOutlineCandidate: DeepAIReviewCandidate? {
         guard let fileID = selection.selectedFile?.id else { return nil }
@@ -406,6 +409,11 @@ struct BrowserZoomOverlayView: View {
                     .task(id: subjectOutlineTaskID) {
                         await loadSubjectOutline()
                     }
+            }
+        }
+        .onChange(of: zoomPresentation.isImageOnlyPreview) { _, isImageOnly in
+            if isImageOnly {
+                isPickingWhiteBalance = false
             }
         }
         .onChange(of: isPickingWhiteBalance) {
@@ -926,10 +934,7 @@ struct BrowserZoomOverlayView: View {
             return .handled
 
         case .togglePreview:
-            isImageOnlyPreview.toggle()
-            if isImageOnlyPreview {
-                isPickingWhiteBalance = false
-            }
+            zoomPresentation.isImageOnlyPreview.toggle()
             return .handled
 
         case .toggleFocusPoints:

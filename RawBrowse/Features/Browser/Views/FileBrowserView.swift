@@ -141,10 +141,10 @@ struct FileBrowserView: View {
             }
             ObservationScope {
                 Button("Preview", systemImage: "arrow.up.left.and.arrow.down.right") {
-                    viewModel.openZoom()
+                    viewModel.togglePreview()
                 }
                 .disabled(selection.selectedFile == nil)
-                .help("Preview the selected image (Return)")
+                .help("Show only the selected image (Return). Press P for the zoom controls.")
             }
             ObservationScope {
                 Button("Close-ups", systemImage: "viewfinder") {

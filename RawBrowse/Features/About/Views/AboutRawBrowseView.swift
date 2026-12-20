@@ -5,7 +5,7 @@ struct AboutRawBrowseView: View {
     private let shortcuts = [
         ShortcutRow(context: "Grid / Zoom", keys: "⌘C", action: "Copy selected files to paste in Finder"),
         ShortcutRow(context: "Grid", keys: "Arrow keys / N / P", action: "Select next or previous image"),
-        ShortcutRow(context: "Grid", keys: "Return", action: "Open selected image in zoom"),
+        ShortcutRow(context: "Grid", keys: "Return", action: "Show only the selected image"),
         ShortcutRow(context: "Zoom", keys: "Arrow keys", action: "Show next or previous image"),
         ShortcutRow(context: "Zoom", keys: "J / R", action: "Select JPG / developed RAW"),
         ShortcutRow(context: "Zoom", keys: "P", action: "Toggle image-only preview (JPG / RAW)"),

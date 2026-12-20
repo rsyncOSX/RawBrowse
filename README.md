@@ -15,7 +15,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## Contents
 
-- [What's new in 1.3.1](#whats-new-in-131)
+- [What's new in 1.3.2](#whats-new-in-132)
 - [What's new in 1.3.0](#whats-new-in-130)
 - [What's new in 1.2.2](#whats-new-in-122)
 - [What's new in 1.2.1](#whats-new-in-121)
@@ -33,6 +33,10 @@ RawBrowse never changes your original photos and never uploads them.
 - [Documentation](#documentation)
 - [Swift package dependencies](#swift-package-dependencies)
 - [Project layout](#project-layout)
+
+## What's new in 1.3.2
+
+- **Preview shows only the photo**: the toolbar's **Preview** button and Return now open the selected photo without controls or thumbnails. Press P or click **Preview** again to bring them back. Double-click still opens zoom with its controls.
 
 ## What's new in 1.3.1
 
@@ -139,7 +143,7 @@ This is why RawBrowse asks once for your home folder and for each disk, instead 
 ## Browsing and viewing
 
 - **Grid**: thumbnails for every supported file in the selected folder. Select with click, ⌘-click and ⇧-click, or the arrow keys. Click outside the thumbnails to clear the selection.
-- **Zoom**: press Return to open the selected photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A). A row of small thumbnails at the bottom marks the photo on screen and shows its name and position; scroll it and click a thumbnail to jump to that photo. Press P to hide everything but the photo.
+- **Zoom**: double-click a photo to open it with the zoom controls, or press Return or click **Preview** in the toolbar to show only the photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A). A row of small thumbnails at the bottom marks the photo on screen and shows its name and position; scroll it and click a thumbnail to jump to that photo. Press P to hide everything but the photo, or to bring the controls back.
 - **Clipping warnings**: markers in the histogram's top corners light up when shadows (blue, left) or highlights (red, right) are clipped, and show the share of clipped pixels. A highlight counts as clipped when any color channel is at full white; a shadow when all channels are black. Clipping below 0.05 % of the image, such as a catchlight, is ignored.
 - **Metadata**: camera, lens, exposure, ISO, dimensions and focus point.
 - **Ratings**: star ratings and rejects written by other editors are shown read-only, from `IMG.xmp` or `IMG.ARW.xmp` sidecars and from XMP embedded in JPEG, HEIC, TIFF and DNG. They show in zoom and on the thumbnails, and update when another editor changes a sidecar. RawBrowse never writes XMP.
@@ -218,7 +222,7 @@ Select two or more frames of a burst and choose **Find Sharpest** in the bar bel
 
 Progress and **Cancel** show in the bar below the grid while it runs. When it finishes, each reviewed thumbnail gets a verdict: **Sharpest**, **Nearly as sharp** (within 5 %, too close to call), **Slightly softer**, **Soft**, or **No subject**. A warning sign means focus may be on the background, or the AF point is off the subject; hover the badge for details. The sharpest frame is focused, and the rest of the selection stays selected.
 
-To compare frames yourself, press Return to open zoom, press S to show the subject outline, and use the arrow keys to move between frames. With more than 12 frames selected, the 12 sharpest are reviewed.
+To compare frames yourself, double-click one to open zoom, press S to show the subject outline, and use the arrow keys to move between frames. With more than 12 frames selected, the 12 sharpest are reviewed.
 
 ## Keyboard shortcuts
 
@@ -231,7 +235,7 @@ To compare frames yourself, press Return to open zoom, press S to show the subje
 | Anywhere | ⇧⌘S | Find sharpest frame in the selection |
 | Sidebar | ↑ ↓ / ← → | Move between folders / collapse and expand |
 | Grid | Arrow keys, N, P | Change selection |
-| Grid | Return | Open in zoom |
+| Grid | Return | Show only the photo (P shows the zoom controls) |
 | Grid, Zoom | ⌘K | Compare two to four selected photos |
 | Zoom | ⌘-click / ⇧-click thumbnail | Select more photos to compare |
 | Grid, Zoom | ⌥⌘R | Show in Finder |

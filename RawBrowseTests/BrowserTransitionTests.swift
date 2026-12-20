@@ -65,4 +65,33 @@ struct BrowserTransitionTests {
         #expect(model.selection.selectedFileID == files[4].id)
         model.zoom.closeZoom()
     }
+
+    @Test
+    func `Preview shows only the photo until Zoom closes`() {
+        let model = FileBrowserViewModel()
+        let files = (0 ..< 2).map { BrowserFileItem(url: URL(filePath: "/tmp/preview-\($0).jpg")) }
+        let presentation = model.zoom.presentation
+        model.togglePreview()
+        #expect(!presentation.zoomOverlayVisible)
+        #expect(!presentation.isImageOnlyPreview)
+
+        model.contents.files = files
+        model.selection.selectOnlyFile(files[0])
+        model.togglePreview()
+        #expect(presentation.zoomOverlayVisible)
+        #expect(presentation.isImageOnlyPreview)
+        // The next photo keeps the view.
+        model.navigateSelection(by: 1)
+        #expect(presentation.isImageOnlyPreview)
+        // In an open Zoom it brings the controls back.
+        model.togglePreview()
+        #expect(presentation.zoomOverlayVisible)
+        #expect(!presentation.isImageOnlyPreview)
+        model.togglePreview()
+        model.zoom.closeZoom()
+        // Double-click still opens Zoom with its controls.
+        model.openZoom(for: files[0])
+        #expect(!presentation.isImageOnlyPreview)
+        model.zoom.closeZoom()
+    }
 }

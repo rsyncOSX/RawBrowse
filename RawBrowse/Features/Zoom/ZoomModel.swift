@@ -327,6 +327,7 @@ final class ZoomModel {
         showsUneditedRAW = false
         comparisonRenders.removeAll()
         presentation.zoomOverlayVisible = false
+        presentation.isImageOnlyPreview = false
         zoomImage = nil
         displayedRAWIsReduced = nil
         displayedRAWRenderSeconds = nil

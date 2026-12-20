@@ -335,6 +335,18 @@ final class FileBrowserViewModel {
                       showFocusPointOnOpen: showFocusPointOnOpen, preserveViewport: preserveViewport)
     }
 
+    /// Opens the selected photo without controls or filmstrip. In an open Zoom
+    /// it switches that view on and off, like P.
+    func togglePreview() {
+        guard selection.selectedFile != nil else { return }
+        if zoom.presentation.zoomOverlayVisible {
+            zoom.presentation.isImageOnlyPreview.toggle()
+        } else {
+            zoom.presentation.isImageOnlyPreview = true
+            openZoom()
+        }
+    }
+
     func navigateSelection(by delta: Int) {
         guard let next = selection.navigateSelection(by: delta) else { return }
         if zoom.presentation.zoomOverlayVisible {

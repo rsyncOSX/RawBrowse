@@ -200,7 +200,7 @@ struct BrowserGridView: View {
             return .handled
         }
         .onKeyPress(.return) {
-            viewModel.openZoom()
+            viewModel.togglePreview()
             return .handled
         }
         .onKeyPress(characters: CharacterSet(charactersIn: "nNpP")) { press in
