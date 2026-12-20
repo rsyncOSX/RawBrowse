@@ -2,7 +2,7 @@
 
 This document explains how RawBrowse works internally: how the app is put together, who owns which state, how a folder becomes a grid of thumbnails, how CLIP search and SAM 3 Deep Review run, and where everything is stored. It is written for developers who want to change the app. File paths are relative to the repository root.
 
-Last reviewed for version 1.3.2 (December 2026).
+Last reviewed for version 1.3.3 (December 2026).
 
 ## Contents
 
@@ -649,7 +649,9 @@ flowchart TD
     Loop --> Dec["Decode image ≤ 2048 px"]
     Dec --> Mask["SAM 3 mask via SubjectMaskSelector<br/>prompts from preset and label"]
     Mask --> Score["SubjectMaskFocusScorer v3<br/>(edge energy inside the mask, ISO-aware)"]
-    Score --> Res["DeepAIReviewResult<br/>ranked candidates"]
+    Score --> Outline["SubjectOutlineMeasurer<br/>animal and head in the full-size preview<br/>(skipped for people and cars)"]
+    Outline --> Scale["comparable: one scale for the burst"]
+    Scale --> Res["DeepAIReviewResult<br/>ranked candidates"]
     Res --> Ver["DeepAIReviewAssessor<br/>verdicts + focus warnings"]
     Ver --> Grid["Thumbnail badges<br/>sharpest frame focused"]
 ```
@@ -660,9 +662,12 @@ Main types:
 - `DeepAIReviewRuntime`: validates and loads the SAM 3 bundle off the main actor (`loadSAM3`, `@concurrent`; validation hashes every file), ignores the result if the activation was cancelled, and installs `CoreAISAM3Provider` into a `SegmentationService` with memory and disk mask stores (`SubjectMaskRepository`, `SubjectMaskSelector`). Masks are cached at `~/Library/Caches/RawBrowse/SubjectMasks-v2`.
 - `DeepAIReviewController`: the observable state machine (`idle → preparing → running → completing → completed`, or `cancelled` / `failed`). It owns cancellation and run generations, and serves masks for the Zoom subject outline. It also exposes what the main window shows: `runProgress` for the bottom bar, `failureMessage`, and `latestAssessmentsByFileID` for the thumbnail badges.
 - `RawBrowseDeepAIReviewPipeline` (in `DeepAIReviewFeature.swift`): the `@concurrent` loop that decodes each image, chooses prompt attempts (`promptAttempts(preset:subjectLabel:)`), gets the mask and scores it. Issues such as `poorMaskQuality` or `backgroundDetailDominated` are recorded per candidate.
-- `DeepAIReviewAssessor` (in `DeepAIReviewVerdict.swift`): turns scores into verdicts relative to the sharpest frame. **Sharpest**; **Nearly as sharp** at 95 % or more (too close to call); **Slightly softer** at 80 % or more; **Soft** below that; **No subject** when no score could be measured. It adds two focus warnings: background detail dominates, or the AF point lies outside a whole-subject mask (head and face masks are skipped, since an AF point on the body is expected there). `DeepAIReviewVerdictBadge` draws the verdict on the thumbnail.
+- `SubjectOutlineMeasurer`: finds the animal and its head with SAM 3 (`SAM3SubjectOutlineFinder`, 2048 px) and measures both in the full-size preview. Results are kept in memory until the model changes; a fallback after a model error is not kept.
+  - The outline score compares frames within the review. The head score has a fixed limit (`SubjectHeadDetail.possiblySoftLimit`), so it also finds bursts that are soft throughout. The limit comes from tagged photos of animals, mostly birds; see `Docs/Results` in RawCull-test.
+  - `mayShowAnimals` skips the measurement when CLIP mostly sees people or cars. `comparable` uses outline scores for the whole review when at least half the frames show an animal, and subject detail for the whole review otherwise, so the two scales never mix.
+- `DeepAIReviewAssessor` (in `DeepAIReviewVerdict.swift`): turns scores into verdicts relative to the sharpest frame. **Sharpest**; **Nearly as sharp** at 95 % or more (too close to call); **Slightly softer** at 80 % or more; **Soft** below that; **No subject** when no score could be measured. With outline scores, **Possibly soft** replaces **Soft**: a head below the limit, or without a clear head, a score under half the highest one. Possibly soft frames rank after the others, unlike in RawCull, which only labels them. It adds two focus warnings: background detail dominates, or the AF point lies outside a whole-subject mask (head and face masks are skipped, since an AF point on the body is expected there). `DeepAIReviewVerdictBadge` draws the verdict on the thumbnail.
 - **Confidence** (high, medium or low, from the winner's lead and mask evidence) is still computed in the result but is not shown; the verdicts replace it.
-- `SubjectMaskFocusScorer` is ported from RawCull; keep the two in step.
+- `SubjectMaskFocusScorer`, `SubjectOutlineDetail`, `SubjectHeadDetail`, `SubjectOutlineMeasurement` and `SAM3SubjectOutlineFinder` are ported from RawCull; keep them in step.
 
 The pipeline supports presets (Auto, Full Subject, Head/Face) and scopes (Automatic, Fast, Full), but the app always uses Auto and Automatic, so there are no settings to choose.
 

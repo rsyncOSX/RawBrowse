@@ -15,6 +15,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## Contents
 
+- [What's new in 1.3.3](#whats-new-in-133)
 - [What's new in 1.3.2](#whats-new-in-132)
 - [What's new in 1.3.0](#whats-new-in-130)
 - [What's new in 1.2.2](#whats-new-in-122)
@@ -33,6 +34,10 @@ RawBrowse never changes your original photos and never uploads them.
 - [Documentation](#documentation)
 - [Swift package dependencies](#swift-package-dependencies)
 - [Project layout](#project-layout)
+
+## What's new in 1.3.3
+
+- **Find Sharpest looks at the animal's head**: for birds and other animals, it now measures the animal and its head in the camera's full-size preview, where slight blur shows. Soft frames are marked **Possibly soft** and rank after the others, also when a whole burst is soft. This takes a few seconds more per photo; repeating a review is quicker until you quit RawBrowse. People and cars are compared as before.
 
 ## What's new in 1.3.2
 
@@ -221,10 +226,10 @@ Select two or more frames of a burst and choose **Find Sharpest** in the bar bel
 
 1. measures the sharpness of each frame with PhotoAnalysisKit, using the camera's autofocus point and ISO;
 2. labels the subject with CLIP (bird, person, animal, …);
-3. finds the subject with SAM 3 and measures the detail inside it;
+3. finds the subject with SAM 3 and measures the detail inside it. For animals, it measures the animal and its head in the camera's full-size preview;
 4. compares each frame with the sharpest one.
 
-Progress and **Cancel** show in the bar below the grid while it runs. When it finishes, each reviewed thumbnail gets a verdict: **Sharpest**, **Nearly as sharp** (within 5 %, too close to call), **Slightly softer**, **Soft**, or **No subject**. A warning sign means focus may be on the background, or the AF point is off the subject; hover the badge for details. The sharpest frame is focused, and the rest of the selection stays selected.
+Progress and **Cancel** show in the bar below the grid while it runs. When it finishes, each reviewed thumbnail gets a verdict: **Sharpest**, **Nearly as sharp** (within 5 %, too close to call), **Slightly softer**, **Soft**, or **No subject**. Animals get **Possibly soft** instead of **Soft**: the head shows little fine detail, or, when the head can't be found, the frame has less than half the detail of the sharpest one. Every frame of a burst can be possibly soft. A warning sign means focus may be on the background, or the AF point is off the subject; hover the badge for details. The sharpest frame is focused, and the rest of the selection stays selected.
 
 To compare frames yourself, double-click one to open zoom, press S to show the subject outline, and use the arrow keys to move between frames. With more than 12 frames selected, the 12 sharpest are reviewed.
 

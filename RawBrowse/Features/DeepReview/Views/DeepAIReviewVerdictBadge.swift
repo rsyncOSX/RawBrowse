@@ -28,6 +28,7 @@ struct DeepAIReviewVerdictBadge: View {
         case .nearlyAsSharp: "Nearly as sharp"
         case .slightlySofter: "Slightly softer"
         case .soft: "Soft"
+        case .possiblySoft: "Possibly soft"
         case .notMeasured: "No subject"
         }
     }
@@ -37,7 +38,7 @@ struct DeepAIReviewVerdictBadge: View {
         case .sharpest: .green
         case .nearlyAsSharp: .teal
         case .slightlySofter: .orange
-        case .soft: .red
+        case .soft, .possiblySoft: .red
         case .notMeasured: .gray
         }
     }
@@ -49,6 +50,9 @@ struct DeepAIReviewVerdictBadge: View {
             lines.append("Subject detail: \(percent) of the sharpest frame")
         } else {
             lines.append("The subject could not be found or measured")
+        }
+        if assessment.verdict == .possiblySoft, assessment.candidate.outline?.headScore != nil {
+            lines.append("The animal's head shows little fine detail")
         }
         lines += assessment.warnings.map { warning in
             switch warning {

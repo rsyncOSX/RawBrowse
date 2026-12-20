@@ -8,6 +8,9 @@ nonisolated enum DeepAIReviewVerdict: Equatable, Sendable {
     case nearlyAsSharp
     case slightlySofter
     case soft
+    /// The animal's head lacks fine detail, or without a clear head, the frame is far softer
+    /// than the sharpest one. Every frame of a burst can be possibly soft.
+    case possiblySoft
     /// The subject could not be found or measured in this frame.
     case notMeasured
 }
@@ -40,25 +43,37 @@ nonisolated enum DeepAIReviewAssessor {
     static let nearlyAsSharpRatio: Float = 0.95
     /// At or above this share, a frame is slightly softer; below it, soft.
     static let slightlySofterRatio: Float = 0.80
+    /// Outline scores vary more between sharp frames. As in RawCull, only a frame without a
+    /// clear head that falls below this share is possibly soft.
+    static let possiblySoftRatio: Float = 0.5
 
-    /// Assessments ordered sharpest first; frames that could not be measured come last.
+    /// Assessments ordered sharpest first, then the possibly soft frames, then those that could not be measured.
     static func assess(_ candidates: [DeepAIReviewCandidate]) -> [DeepAIReviewAssessment] {
         let scored = candidates.compactMap { candidate -> (DeepAIReviewCandidate, Float)? in
             guard let score = candidate.deepScore, score.isFinite else { return nil }
             return (candidate, score)
         }
+        let highest = scored.map(\.1).max() ?? 0
+        let softIDs = Set(scored.filter { isPossiblySoft($0.0, score: $0.1, highest: highest) }.map(\.0.fileID))
         let ordered = scored.sorted { lhs, rhs in
-            lhs.1 == rhs.1 ? lhs.0.rank < rhs.0.rank : lhs.1 > rhs.1
+            let lhsIsSoft = softIDs.contains(lhs.0.fileID), rhsIsSoft = softIDs.contains(rhs.0.fileID)
+            if lhsIsSoft != rhsIsSoft {
+                return rhsIsSoft
+            }
+            return lhs.1 == rhs.1 ? lhs.0.rank < rhs.0.rank : lhs.1 > rhs.1
         }
         let best = ordered.first?.1 ?? 0
         let measuredIDs = Set(ordered.map(\.0.fileID))
 
         let measured = ordered.enumerated().map { index, entry in
             let (candidate, score) = entry
-            let ratio: Float? = best > 0 ? max(0, score) / best : nil
+            // A possibly soft frame can have the higher outline score.
+            let ratio: Float? = best > 0 ? min(1, max(0, score) / best) : nil
             return DeepAIReviewAssessment(
                 candidate: candidate,
-                verdict: verdict(isFirst: index == 0, ratio: ratio),
+                verdict: softIDs.contains(candidate.fileID)
+                    ? .possiblySoft
+                    : verdict(isFirst: index == 0, ratio: ratio, comparesOutlines: candidate.outline != nil),
                 relativeSharpness: ratio,
                 warnings: warnings(for: candidate),
             )
@@ -77,7 +92,15 @@ nonisolated enum DeepAIReviewAssessor {
         assessments.filter { $0.verdict == .sharpest || $0.verdict == .nearlyAsSharp }
     }
 
-    private static func verdict(isFirst: Bool, ratio: Float?) -> DeepAIReviewVerdict {
+    private static func isPossiblySoft(_ candidate: DeepAIReviewCandidate, score: Float, highest: Float) -> Bool {
+        guard let outline = candidate.outline else { return false }
+        if let headScore = outline.headScore {
+            return headScore < SubjectHeadDetail.possiblySoftLimit
+        }
+        return score < highest * possiblySoftRatio
+    }
+
+    private static func verdict(isFirst: Bool, ratio: Float?, comparesOutlines: Bool) -> DeepAIReviewVerdict {
         // With a best score of zero there is no detail to compare against.
         guard let ratio else { return isFirst ? .sharpest : .nearlyAsSharp }
         if isFirst {
@@ -86,7 +109,7 @@ nonisolated enum DeepAIReviewAssessor {
         if ratio >= nearlyAsSharpRatio {
             return .nearlyAsSharp
         }
-        return ratio >= slightlySofterRatio ? .slightlySofter : .soft
+        return comparesOutlines || ratio >= slightlySofterRatio ? .slightlySofter : .soft
     }
 
     private static func warnings(for candidate: DeepAIReviewCandidate) -> [DeepAIReviewFocusWarning] {

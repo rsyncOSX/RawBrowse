@@ -15,6 +15,7 @@ final class DeepAIReviewRuntime {
     private var subjectMaskRepository: SubjectMaskRepository
     private var subjectMaskSelector: SubjectMaskSelector
     private var activeModelIdentity: ModelIdentity?
+    private var outlineMeasurer: SubjectOutlineMeasurer?
 
     init() {
         let maskDirectory = Self.defaultMaskDirectory()
@@ -156,6 +157,7 @@ final class DeepAIReviewRuntime {
                 stores: subjectMaskStores,
                 maxSide: inputMaxSide,
             )
+            outlineMeasurer = Self.makeOutlineMeasurer(provider: provider)
             subjectMaskRepository = repository
             subjectMaskSelector = SubjectMaskSelector(
                 repository: repository,
@@ -167,6 +169,7 @@ final class DeepAIReviewRuntime {
             service: RawBrowseDeepAIReviewPipeline(
                 selector: subjectMaskSelector,
                 maximumPixelSize: min(inputMaxSide, deepReviewMaximumPixelSize),
+                outlineMeasurer: outlineMeasurer,
             ),
             maskLoader: diskStore.map {
                 DeepAIReviewDiskMaskLoader(
@@ -176,6 +179,15 @@ final class DeepAIReviewRuntime {
             },
             availability: availability,
         )
+    }
+
+    private static func makeOutlineMeasurer(provider: any SubjectSegmenting) -> SubjectOutlineMeasurer? {
+        guard let provider = provider as? any ObjectInstanceSegmenting,
+              let service = try? ObjectSegmentationService(
+                  provider: provider, maxSide: SubjectOutlineDetail.outlineImageSize, maximumInstanceCount: 4,
+              )
+        else { return nil }
+        return SubjectOutlineMeasurer(finder: SAM3SubjectOutlineFinder(service: service))
     }
 
     private func installUnavailable(
@@ -191,6 +203,7 @@ final class DeepAIReviewRuntime {
         subjectMaskSelector = SubjectMaskSelector(repository: repository,
                                                   segmentationService: SegmentationService(provider: provider, stores: subjectMaskStores, maxSide: inputMaxSide))
         activeModelIdentity = nil
+        outlineMeasurer = nil
         controller.install(
             service: nil,
             maskLoader: nil,

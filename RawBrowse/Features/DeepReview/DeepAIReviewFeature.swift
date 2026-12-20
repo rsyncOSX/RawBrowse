@@ -84,7 +84,8 @@ nonisolated struct DeepAIReviewCandidate: Equatable, Identifiable, Sendable {
     let fileName: String
     let rank: Int
     let isCompleted: Bool
-    let deepScore: Float?
+    /// Compares frames within one review: `outline`'s score when that is set, otherwise subject detail.
+    var deepScore: Float?
     let normalSharpnessScore: Float?
     // Retained as review evidence and for synthesized candidate equality.
     // periphery:ignore
@@ -104,6 +105,8 @@ nonisolated struct DeepAIReviewCandidate: Equatable, Identifiable, Sendable {
 
     let usedFallbackMask: Bool
     let issues: [DeepAIReviewCandidateIssue]
+    /// Sharpness of the animal and its head. Set only when the review compares animals.
+    var outline: SubjectOutlineMeasurement?
 }
 
 nonisolated struct DeepAIReviewResult: Equatable, Sendable {
@@ -445,17 +448,20 @@ nonisolated struct RawBrowseDeepAIReviewPipeline: DeepAIReviewServicing, Sendabl
     private let decoder: any DeepAIReviewImageDecoding
     private let focusScorer: any SubjectMaskFocusScoring
     private let maximumPixelSize: Int
+    private let outlineMeasurer: (any SubjectOutlineMeasuring)?
 
     init(
         selector: SubjectMaskSelector,
         decoder: any DeepAIReviewImageDecoding = RawBrowseDeepReviewImageDecoder(),
         focusScorer: any SubjectMaskFocusScoring = SubjectMaskFocusScorer(),
         maximumPixelSize: Int = 2048,
+        outlineMeasurer: (any SubjectOutlineMeasuring)? = nil,
     ) {
         self.selector = selector
         self.decoder = decoder
         self.focusScorer = focusScorer
         self.maximumPixelSize = maximumPixelSize
+        self.outlineMeasurer = outlineMeasurer
     }
 
     @concurrent
@@ -477,9 +483,11 @@ nonisolated struct RawBrowseDeepAIReviewPipeline: DeepAIReviewServicing, Sendabl
             currentFileName: candidates.first?.fileName,
         ))
 
+        let outlineMeasurer = Self.mayShowAnimals(candidates) ? outlineMeasurer : nil
         for candidate in candidates {
             try Task.checkCancellation()
-            let row = try await evaluate(candidate, request: request)
+            var row = try await evaluate(candidate, request: request)
+            row.outline = try await outlineMeasurer?.measurement(for: candidate)
             completed.append(row)
             try Task.checkCancellation()
             let nextFileName = candidates.dropFirst(completed.count).first?.fileName
@@ -492,7 +500,30 @@ nonisolated struct RawBrowseDeepAIReviewPipeline: DeepAIReviewServicing, Sendabl
         }
 
         try Task.checkCancellation()
-        return Self.makeResult(request: request, candidates: completed)
+        return Self.makeResult(request: request, candidates: Self.comparable(completed))
+    }
+
+    /// False when CLIP mostly sees people or cars. The outline and head limits were only
+    /// tested on animals. A small animal can be labeled a landscape, so that doesn't count.
+    nonisolated static func mayShowAnimals(_ candidates: [DeepAIReviewInputCandidate]) -> Bool {
+        let others = candidates.count { ["person", "car"].contains($0.subjectLabel?.lowercased()) }
+        return others * 2 <= candidates.count
+    }
+
+    /// Scores every frame on the same scale: by the animal's outline when at least half the
+    /// frames show an animal, otherwise by subject detail.
+    nonisolated static func comparable(_ candidates: [DeepAIReviewCandidate]) -> [DeepAIReviewCandidate] {
+        let animals = candidates.count { $0.outline.map { $0.region == .outline || $0.headScore != nil } ?? false }
+        let comparesAnimals = animals > 0 && animals * 2 >= candidates.count
+        return candidates.map { candidate in
+            var candidate = candidate
+            if comparesAnimals {
+                candidate.deepScore = candidate.outline.flatMap { $0.subjectIsMissing ? nil : $0.score }
+            } else {
+                candidate.outline = nil
+            }
+            return candidate
+        }
     }
 
     nonisolated static func promptAttempts(
@@ -813,14 +844,7 @@ nonisolated struct RawBrowseDeepAIReviewPipeline: DeepAIReviewServicing, Sendabl
         request: DeepAIReviewRequest,
         candidates: [DeepAIReviewCandidate],
     ) -> DeepAIReviewResult {
-        let sorted = candidates.sorted {
-            let lhs = $0.deepScore ?? -.infinity
-            let rhs = $1.deepScore ?? -.infinity
-            if lhs == rhs {
-                return $0.rank < $1.rank
-            }
-            return lhs > rhs
-        }
+        let sorted = DeepAIReviewAssessor.assess(candidates).map(\.candidate)
         let recommended = sorted.first { $0.deepScore?.isFinite == true }
         var reasons: [DeepAIReviewReason] = []
         if let recommended {
