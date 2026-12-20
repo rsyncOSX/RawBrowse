@@ -63,13 +63,13 @@ struct CLIPIndexAbsorptionTests {
     @Test
     func `Nested folders are listed relative to the indexed folder`() {
         let pending = CLIPPendingIndexAbsorption(directory: parent, nestedDirectories: [iceland, birds],
-                                                 origin: .sidebar)
+                                                 origin: .browser)
         #expect(pending.nestedFolderList() == "2026/iceland, birds")
 
         let many = CLIPPendingIndexAbsorption(
             directory: parent,
             nestedDirectories: ["a", "b", "c", "d", "e"].map { parent.appending(path: $0) },
-            origin: .sidebar,
+            origin: .browser,
         )
         #expect(many.nestedFolderList() == "a, b, c and 2 more")
     }

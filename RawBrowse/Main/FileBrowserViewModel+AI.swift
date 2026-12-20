@@ -34,6 +34,8 @@ extension FileBrowserViewModel {
     /// Runs the text search typed in the toolbar search field.
     func searchByDescription() {
         guard !clip.semanticSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        // The prompt below the toolbar already explains the missing index.
+        guard searchIndexPrompt == nil else { return }
         if let reason = clip.searchUnavailableReason {
             clip.clipFeatureError = reason
             return

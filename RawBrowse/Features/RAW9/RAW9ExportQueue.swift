@@ -39,6 +39,11 @@ final class RAW9ExportQueue {
         jobs.map(\.job)
     }
 
+    /// Whether there is anything to show: running, waiting or failed exports.
+    var hasContent: Bool {
+        outstandingCount > 0 || !failures.isEmpty
+    }
+
     var outstandingCount: Int {
         waitingCount + (activeJob == nil ? 0 : 1)
     }

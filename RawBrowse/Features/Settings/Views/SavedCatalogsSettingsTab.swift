@@ -6,6 +6,7 @@ struct SavedCatalogsSettingsTab: View {
     @Environment(CatalogStore.self) private var catalog
     @Environment(FileBrowserViewModel.self) private var viewModel
     @State private var pendingDeletion: SavedCatalog?
+    @State private var isConfirmingForgetAll = false
 
     var body: some View {
         Form {
@@ -27,6 +28,24 @@ struct SavedCatalogsSettingsTab: View {
                 Text("Deleting a saved catalog only makes RawBrowse forget the folder. No files are deleted.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Button("Forget Favorites and Folder Access…", role: .destructive) {
+                    isConfirmingForgetAll = true
+                }
+                .disabled(catalog.savedCatalogs.isEmpty)
+                .confirmationDialog(
+                    "Forget favorites and folder access?",
+                    isPresented: $isConfirmingForgetAll,
+                ) {
+                    Button("Forget", role: .destructive) {
+                        Task { await viewModel.clearRememberedCatalogs() }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This removes your favorites and the access you granted to Home and disks. RawBrowse asks again the next time you open them. No files are deleted.")
+                }
             }
         }
         .formStyle(.grouped)

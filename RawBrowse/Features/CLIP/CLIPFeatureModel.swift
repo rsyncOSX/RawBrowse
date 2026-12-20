@@ -4,7 +4,7 @@ import Observation
 
 /// Where an indexing request came from, so only that view asks for confirmation.
 enum CLIPIndexingOrigin: Equatable, Sendable {
-    case sidebar
+    case browser
     case settings
 }
 
@@ -71,6 +71,12 @@ final class CLIPFeatureModel {
     private(set) var isCancellingIndex = false
     var indexingProgress: CLIPIndexingProgress?
     private(set) var indexingDirectoryURL: URL?
+    /// Share of images indexed so far; zero while images are being discovered.
+    var indexingFraction: Double {
+        guard let progress = indexingProgress, progress.total > 0 else { return 0 }
+        return min(Double(progress.completed) / Double(progress.total), 1)
+    }
+
     private var indexSummaries: [URL: CLIPIndexSummary] = [:]
     var lastIndexSummary: CLIPIndexSummary? {
         defaultIndexingDirectoryURL.flatMap { indexSummaries[$0] }
@@ -186,10 +192,10 @@ final class CLIPFeatureModel {
             return "Checking the CLIP index…"
 
         case .notFound:
-            return "No CLIP index covers this folder. Create one in the sidebar to enable search."
+            return "No CLIP index covers this folder. Create one with the CLIP Index button in the toolbar."
 
         case .invalid:
-            return "The CLIP index can't be used. Rebuild it in the sidebar to enable search."
+            return "The CLIP index can't be used. Rebuild it with the CLIP Index button in the toolbar."
 
         case .modelRequired, .valid, .needsUpdate:
             return "Search is temporarily unavailable."
@@ -288,7 +294,7 @@ final class CLIPFeatureModel {
     /// Indexes `directory`, first asking for confirmation when indexes in its
     /// subfolders would be absorbed (see `pendingIndexAbsorption`).
     @discardableResult
-    func requestIndexing(directory: URL, origin: CLIPIndexingOrigin = .sidebar) -> Task<Void, Never>? {
+    func requestIndexing(directory: URL, origin: CLIPIndexingOrigin = .browser) -> Task<Void, Never>? {
         let directory = directory.standardizedFileURL
         guard !isRuntimeSuspended, !isIndexing, !isPreparingIndexing else { return nil }
         pendingIndexAbsorption = nil

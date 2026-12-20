@@ -9,29 +9,33 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(SettingsModel.self) private var settings
+    @Environment(BrowserPresentationState.self) private var presentation
+
     var body: some View {
-        TabView {
-            Tab("Memory", systemImage: "rectangle.compress.vertical") {
+        @Bindable var presentation = presentation
+
+        TabView(selection: $presentation.settingsTab) {
+            Tab("Memory", systemImage: "rectangle.compress.vertical", value: SettingsTab.memory) {
                 MemoryTab()
             }
 
-            Tab("Cache", systemImage: "internaldrive") {
+            Tab("Cache", systemImage: "internaldrive", value: SettingsTab.cache) {
                 ImageCacheSettingsTab()
             }
 
-            Tab("AI Models", systemImage: "sparkle.magnifyingglass") {
+            Tab("AI Models", systemImage: "sparkle.magnifyingglass", value: SettingsTab.aiModels) {
                 AISettingsTab()
             }
 
-            Tab("Images", systemImage: "photo") {
+            Tab("Images", systemImage: "photo", value: SettingsTab.images) {
                 ImagePreviewSettingsTab()
             }
 
-            Tab("Catalogs", systemImage: "folder") {
+            Tab("Catalogs", systemImage: "folder", value: SettingsTab.catalogs) {
                 SavedCatalogsSettingsTab()
             }
 
-            Tab("CLIP Indexes", systemImage: "square.stack.3d.up") {
+            Tab("CLIP Indexes", systemImage: "square.stack.3d.up", value: SettingsTab.clipIndexes) {
                 CLIPIndexesSettingsTab()
             }
         }

@@ -37,6 +37,10 @@ RawBrowse never changes your original photos and never uploads them.
 ## What's new in 1.3.2
 
 - **Preview shows only the photo**: the toolbar's **Preview** button and Return now open the selected photo without controls or thumbnails. Press P or click **Preview** again to bring them back. Double-click still opens zoom with its controls.
+- **Cleaner window**: the CLIP index panel is now a toolbar button. Its icon shows the index state and indexing progress; click it for details and actions. The sidebar holds only folders.
+- **Create an index from search**: click the search field in a folder without an index, and RawBrowse offers to create one.
+- **Controls when you need them**: **Compare** and **Find Sharpest** appear when at least two photos are selected, and **Exports** while there are exports to show. **Refresh Folder** is in the **Workspace** menu (⇧⌘R), and forgetting favorites and folder access moved to **Settings › Catalogs**.
+- **More in the menu bar**: Preview, Close-ups, Exports and the index actions are now in the **Workspace** and **AI** menus.
 
 ## What's new in 1.3.1
 
@@ -134,7 +138,7 @@ RawBrowse declares only what it needs:
 Why this matters:
 
 - **Your photos stay yours.** RawBrowse can't read anything you haven't allowed, so a bug or a malicious file can't reach your documents, mail or other apps' data.
-- **You stay in control.** Access is granted through a standard macOS panel that RawBrowse can't fake or skip. You can revoke everything from the trash button at the bottom of the sidebar (**Forget Favorites and Folder Access**); RawBrowse then asks again.
+- **You stay in control.** Access is granted through a standard macOS panel that RawBrowse can't fake or skip. You can revoke everything in **Settings › Catalogs** (**Forget Favorites and Folder Access**); RawBrowse then asks again.
 - **AI stays on your Mac.** Models, indexes and analysis results stay inside the app's container or next to your photos. The only network access is downloading models, and those files are checked against published SHA-256 checksums before use.
 - **It's what the Mac App Store requires.** Keeping the sandbox means RawBrowse can be distributed through the App Store as well as GitHub.
 
@@ -178,7 +182,7 @@ These start at the decoder's default for each photo. Controls that Apple's RAW 9
 
 ## AI features
 
-All AI runs on your Mac with Apple's Core AI. Search, Find Similar and Find Sharpest are also listed in the **AI** menu.
+All AI runs on your Mac with Apple's Core AI. Search, Find Similar, Find Sharpest and the index actions are also listed in the **AI** menu.
 
 ### AI models
 
@@ -200,8 +204,8 @@ CLIP search needs an index. An index is stored in a hidden `.clipbench` folder i
    - amber **CLIP · N new**: N photos were added or changed since indexing;
    - dashed **No index**: a favorite that no index covers.
 
-   Folders inside an indexed folder show no badge; the panel at the bottom of the sidebar says which index covers the selected folder.
-2. Use the panel at the bottom of the sidebar: **Create Index Here**, **Update Index** or **Rebuild Index**. Indexing never starts by itself. Home and whole disks can't be indexed; choose a photo folder inside them.
+   Folders inside an indexed folder show no badge; the **CLIP Index** button in the toolbar says which index covers the selected folder.
+2. Click the **CLIP Index** button in the toolbar, then **Create Index**, **Update Index** or **Rebuild Index**. The same action is in the **AI** menu, and at the search field when a folder has no index. Indexing never starts by itself. Home and whole disks can't be indexed; choose a photo folder inside them.
 3. Type what you're looking for in the search field in the toolbar (⌘F) and press Return. Results replace the grid; clear the field or choose **Back to Folder** to return.
 4. Right-click a photo and choose **Find Similar Images** (⇧⌘F) to rank visually similar photos.
 
@@ -276,7 +280,7 @@ RawBrowse runs in the macOS App Sandbox and can only access folders you allow th
 
 App settings, remembered folder access, image caches and downloaded models are stored locally. RAW 9 edits are stored in JSON sidecars next to the original photographs, and exports are saved where you choose. Search indexes are stored in the hidden `.clipbench` folder inside each indexed folder and may contain image paths and embeddings. These files remain until you remove them or use the cleanup controls.
 
-You can clear image caches in **Settings › Cache**, remove models in **Download AI Models**, forget favorites and folder access from the sidebar, delete single saved catalogs in **Settings › Catalogs** (including ones on disks that are not connected), and delete `.clipbench` folders in Finder. Removing the app does not remove indexes, RAW 9 sidecars or exports from your photo folders. You control any copying, backup or synchronisation of those folders with other software.
+You can clear image caches in **Settings › Cache**, remove models in **Download AI Models**, forget favorites and folder access or delete single saved catalogs in **Settings › Catalogs** (including ones on disks that are not connected), and delete `.clipbench` folders in Finder. Removing the app does not remove indexes, RAW 9 sidecars or exports from your photo folders. You control any copying, backup or synchronisation of those folders with other software.
 
 ### Downloads and external links
 

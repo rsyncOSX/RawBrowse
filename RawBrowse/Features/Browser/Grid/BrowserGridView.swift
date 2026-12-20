@@ -143,19 +143,25 @@ struct BrowserGridView: View {
                         ProgressView().controlSize(.mini)
                             .help("Reading capture times and ratings")
                     }
-                    Divider().frame(height: 14)
-                    Text("\(selection.selectedFileIDs.count) selected")
+                    if !selection.selectedFileIDs.isEmpty {
+                        Divider().frame(height: 14)
+                        Text("\(selection.selectedFileIDs.count) selected")
+                    }
                     Spacer()
                     if clip.isShowingSemanticResults {
                         Button("Back to Folder", systemImage: "arrow.uturn.backward") {
                             clip.clearSemanticSearchResults()
                         }
                     }
-                    Button("Compare", systemImage: "rectangle.split.2x1", action: viewModel.compareSelected)
-                        .disabled(!viewModel.canCompare)
-                        .help("Show two to four selected photos side by side (⌘K)")
+                    if hasMultipleSelection {
+                        Button("Compare", systemImage: "rectangle.split.2x1", action: viewModel.compareSelected)
+                            .disabled(!viewModel.canCompare)
+                            .help("Show two to four selected photos side by side (⌘K)")
+                    }
                     findSharpestControl
                 }
+                // Same height with and without buttons, so the grid does not shift.
+                .frame(minHeight: 24)
                 .font(.callout)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
@@ -218,6 +224,11 @@ struct BrowserGridView: View {
         }
     }
 
+    /// Compare and Find Sharpest need at least two photos; until then they are hidden.
+    private var hasMultipleSelection: Bool {
+        selection.selectedFileIDs.count >= 2
+    }
+
     /// Find Sharpest, its progress while running, or why it failed. Hidden until
     /// the subject model is installed, so the bar stays clean without it.
     @ViewBuilder
@@ -235,9 +246,11 @@ struct BrowserGridView: View {
                     .foregroundStyle(.orange)
                     .help(failure)
             }
-            Button("Find Sharpest", systemImage: "sparkle.magnifyingglass", action: viewModel.findSharpest)
-                .disabled(!viewModel.canFindSharpest)
-                .help("Compare how sharp the subject is in the selected frames (Shift-Command-S)")
+            if hasMultipleSelection {
+                Button("Find Sharpest", systemImage: "sparkle.magnifyingglass", action: viewModel.findSharpest)
+                    .disabled(!viewModel.canFindSharpest)
+                    .help("Compare how sharp the subject is in the selected frames (Shift-Command-S)")
+            }
         }
     }
 

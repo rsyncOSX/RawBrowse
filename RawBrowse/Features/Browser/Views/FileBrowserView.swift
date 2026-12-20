@@ -16,10 +16,10 @@ struct FileBrowserView: View {
 
     @Environment(CompareModel.self) private var compare
 
+    @Environment(BrowserPresentationState.self) private var presentation
+
     @Environment(FileBrowserViewModel.self) private var viewModel
-    @State private var isExportQueuePresented = false
     @FocusState private var isSearchFieldFocused: Bool
-    @State private var isCloseUpsPresented = false
     @State private var closeUps = CloseUpModel(storage: BrowserCloseUpRegionStore())
     @State private var closeUpRenderer = BrowserCloseUpRenderer()
     private let exports = RAW9ExportQueue.shared
@@ -27,10 +27,10 @@ struct FileBrowserView: View {
     var body: some View {
         HStack(spacing: 0) {
             browserWorkspace
-            if isCloseUpsPresented {
+            if presentation.isCloseUpsPresented {
                 Divider()
                 BrowserCloseUpsView(model: closeUps, renderer: closeUpRenderer,
-                                    onClose: { isCloseUpsPresented = false })
+                                    onClose: { presentation.isCloseUpsPresented = false })
             }
         }
         .onChange(of: zoomPresentation.isZoomFocusPointVisible, initial: true) { _, enabled in
@@ -51,6 +51,15 @@ struct FileBrowserView: View {
                 BrowserSidebarView()
             } detail: {
                 BrowserGridView()
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        ObservationScope {
+                            if isSearchFieldFocused || !clip.semanticSearchQuery.isEmpty,
+                               let prompt = viewModel.searchIndexPrompt
+                            {
+                                SearchIndexPromptView(prompt: prompt)
+                            }
+                        }
+                    }
                     .navigationTitle(BrowserNavigationTitle.make(
                         folder: contents.selectedFolder, searchActive: clip.semanticSearchActive,
                         anchorName: clip.similaritySearchAnchorName,
@@ -86,6 +95,13 @@ struct FileBrowserView: View {
             if reduceMotion {
                 transaction.animation = nil
                 transaction.disablesAnimations = true
+            }
+        }
+        .clipAbsorptionConfirmation(origin: .browser)
+        .onChange(of: clip.pendingIndexAbsorption?.id) { _, pending in
+            // The question is asked in the window, not behind the popover.
+            if pending != nil {
+                presentation.isIndexPopoverPresented = false
             }
         }
         .alert("Saved Folders", isPresented: Binding(
@@ -129,17 +145,6 @@ struct FileBrowserView: View {
         ToolbarItemGroup {
             ArrangementMenu()
             ObservationScope {
-                Button("Exports (\(exports.outstandingCount))", systemImage: exports.failures.isEmpty ? "square.and.arrow.up" : "exclamationmark.triangle") {
-                    isExportQueuePresented = true
-                }
-                .popover(isPresented: $isExportQueuePresented) { RAW9ExportQueueView(queue: exports) }
-            }
-            ObservationScope {
-                Button("Refresh Folder", systemImage: "arrow.clockwise") { viewModel.refreshSelectedFolder() }
-                    .disabled(!viewModel.canRefreshSelectedFolder)
-                    .help("Rescan the selected folder for disk changes (Shift-Command-R)")
-            }
-            ObservationScope {
                 Button("Preview", systemImage: "arrow.up.left.and.arrow.down.right") {
                     viewModel.togglePreview()
                 }
@@ -148,11 +153,23 @@ struct FileBrowserView: View {
             }
             ObservationScope {
                 Button("Close-ups", systemImage: "viewfinder") {
-                    isCloseUpsPresented.toggle()
+                    presentation.isCloseUpsPresented.toggle()
                 }
-                .disabled(selection.selectedFiles.isEmpty && closeUps.reference == nil && !isCloseUpsPresented)
+                .disabled(selection.selectedFiles.isEmpty && closeUps.reference == nil && !presentation.isCloseUpsPresented)
                 .help("Inspect manual close-ups, detected faces, and animal landmarks in selected images")
-                .accessibilityValue(isCloseUpsPresented ? "Shown" : "Hidden")
+                .accessibilityValue(presentation.isCloseUpsPresented ? "Shown" : "Hidden")
+            }
+            CLIPIndexToolbarButton()
+            ObservationScope {
+                // Stays while its popover is open, so finishing does not close it.
+                if exports.hasContent || presentation.isExportQueuePresented {
+                    @Bindable var presentation = presentation
+                    Button("Exports (\(exports.outstandingCount))", systemImage: exports.failures.isEmpty ? "square.and.arrow.up" : "exclamationmark.triangle") {
+                        presentation.isExportQueuePresented = true
+                    }
+                    .help(exports.failures.isEmpty ? "Show the export queue" : "Some exports failed")
+                    .popover(isPresented: $presentation.isExportQueuePresented) { RAW9ExportQueueView(queue: exports) }
+                }
             }
             ObservationScope {
                 if contents.isScanning || contents.isCreatingThumbnails {

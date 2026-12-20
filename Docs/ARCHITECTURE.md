@@ -95,7 +95,7 @@ Everything runs on the Mac. The only network access is the optional download of 
 |---|---|
 | `RawBrowse/Main` | App entry point (`RawBrowseApp`), `AppDelegate` (quit handling), menu commands, the composition root `FileBrowserViewModel` (its AI actions are in `FileBrowserViewModel+AI.swift`), and `BrowserWorkspaceEnvironment`, which injects every model into a scene. |
 | `RawBrowse/Features/Browser` | Folder tree, file list, grid, selection, histogram, sidebar and the remembered-folder store. |
-| `RawBrowse/Features/Browser/Sidebar` | Sidebar view and rows, Favorites/Locations rows, Home and disk discovery, the access panel, CLIP badges and the index panel. |
+| `RawBrowse/Features/Browser/Sidebar` | Sidebar view and rows, Favorites/Locations rows, Home and disk discovery, the access panel and CLIP badges. |
 | `RawBrowse/Features/Compare` | Side-by-side comparison of two to four photos. |
 | `RawBrowse/Features/Zoom` | Zoom overlay, focus-point markers, metadata panel, XMP rating reader, display preparation (`DisplayReadyImage`). |
 | `RawBrowse/Features/RAW9` | RAW 9 adjustments, preview renderer, sidecar store, crop editor and export queue. |
@@ -134,8 +134,10 @@ The app owns one `FileBrowserViewModel` in `@State`. Every scene except About ap
 
 All AI actions run in the main window; there is no separate AI window. `RawBrowseCommands` adds two menus:
 
-- **Workspace**: Refresh Folder (⇧⌘R) and Image Browser (⌘1).
-- **AI**: Search by Description… (⌘F, focuses the toolbar search field), Find Similar Images (⇧⌘F) and Find Sharpest (⇧⌘S).
+- **Workspace**: Refresh Folder (⇧⌘R), Preview, Show/Hide Close-ups, Compare Selected (⌘K), Show in Finder (⌥⌘R), Show Exports, Manage Favorites and Folder Access…, and Image Browser (⌘1).
+- **AI**: Search by Description… (⌘F, focuses the toolbar search field), Find Similar Images (⇧⌘F), Find Sharpest (⇧⌘S), the index action the selected folder needs (or Cancel Indexing), Show Index Status and Manage Indexes….
+
+`BrowserPresentationState` holds what the menus and views open together: the index and export popovers, the close-ups panel and the selected Settings tab.
 
 ### 3.2 Launch
 
@@ -383,7 +385,7 @@ Children load lazily. `loadChildrenIfNeeded(for:)` lists one level with `Browser
 
 Right-clicking a row offers Allow Access…, Add to Favorites or Remove from Favorites.
 
-At the bottom of the sidebar, `SidebarIndexPanel` shows the CLIP status of the selected folder, and a trash button forgets all favorites and folder access.
+The sidebar has no footer. The CLIP status of the selected folder is in the toolbar ([12.6](#126-sidebar-badges-and-panels)), and **Settings › Catalogs** forgets all favorites and folder access.
 
 ## 8. Browsing pipeline: folders, files and thumbnails
 
@@ -570,7 +572,7 @@ CLIP indexing covers JPEG, PNG, HEIC/HEIF, TIFF and Sony ARW (`CLIPImageDiscover
 ```mermaid
 sequenceDiagram
     actor User
-    participant Panel as Sidebar panel / Settings
+    participant Panel as Index popover / Settings
     participant CL as CLIPFeatureModel
     participant Scope as CLIPIndexScope
     participant Eng as CLIPSearchEngine
@@ -622,12 +624,12 @@ Search always uses the index that covers the selected folder, so it searches tha
 | `ownIndex(.needsUpdate(n))` amber "CLIP · n new" | Folder holds an index that needs an update. |
 | `ownIndex(.invalid)` red | Index cannot be used. |
 | `ownIndex(.unchecked)` plain "CLIP" | Index present but not validated yet. |
-| `inherited(owner)` no badge | An index above covers the folder. The row stays clean; the sidebar panel names the covering index. |
+| `inherited(owner)` no badge | An index above covers the folder. The row stays clean; the index popover names the covering index. |
 | `notIndexed` dashed "No index" | Top-level favorite with no coverage. |
 | `indexing` spinner | This folder is being indexed. |
 | `hidden` | Nested folder without coverage. |
 
-`SidebarIndexPanel` shows the status of the covering index, says whether it is "in this folder" or "inherited from …", and offers Update, Rebuild or Create. Home and disks themselves never offer to be indexed. **Settings › CLIP Indexes** lists every index in the loaded tree (`CLIPIndexList`) and offers the same actions for any of them.
+`CLIPIndexToolbarButton` shows the state in its icon (orange: needs an update, red: can't be used, a ring while indexing). Its popover shows the status of the covering index, says whether it is "in this folder" or "inherited from …", and offers Update, Rebuild or Create. `FileBrowserViewModel.clipIndexAction` decides which action applies, for the popover, the AI menu and `SearchIndexPromptView`, which appears below the toolbar while the search field is in use and the folder has no usable index (`searchIndexPrompt`). Home and disks themselves never offer to be indexed. The question about replacing nested indexes is asked in the main window, so the popover closes first. **Settings › CLIP Indexes** lists every index in the loaded tree (`CLIPIndexList`) and offers the same actions for any of them.
 
 ## 13. SAM 3 Deep Review
 
