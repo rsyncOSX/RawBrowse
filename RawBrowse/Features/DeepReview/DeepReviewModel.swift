@@ -6,7 +6,11 @@ import Observation
 final class DeepReviewModel {
     let deepAIReviewController: DeepAIReviewController
     @ObservationIgnored private let deepAIReviewRuntime = DeepAIReviewRuntime()
-    private(set) var sam3ModelStatus: RawBrowseAICapabilityStatus = .missing(expectedLocations: [])
+    private(set) var sam3ModelStatus: RawBrowseAICapabilityStatus = .missing(expectedLocations: []) {
+        didSet { sam3StatusChanged?() }
+    }
+
+    @ObservationIgnored var sam3StatusChanged: (@MainActor () -> Void)?
     @ObservationIgnored private var activeSAM3ModelURL: URL?
     @ObservationIgnored private var sam3ValidationTask: Task<Void, Never>?
 
@@ -18,6 +22,16 @@ final class DeepReviewModel {
         let standardizedURL = selectedURL?.standardizedFileURL
         guard activeSAM3ModelURL != standardizedURL else { return }
         validateSAM3Model(at: standardizedURL)
+    }
+
+    var outlineModelIdentity: String? {
+        deepAIReviewRuntime.outlineModelIdentity
+    }
+
+    /// The outline finder, after any pending model check. Nil when the model can't be used.
+    func outlineFinder() async -> (any SubjectOutlineFinding)? {
+        await sam3ValidationTask?.value
+        return deepAIReviewRuntime.outlineFinder
     }
 
     private func validateSAM3Model(at url: URL?) {

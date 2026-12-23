@@ -10,6 +10,7 @@ enum SettingsTab: Hashable {
 final class BrowserPresentationState {
     var isIndexPopoverPresented = false
     var isExportQueuePresented = false
+    var isSoftFramesPopoverPresented = false
     var isCloseUpsPresented = false
     var settingsTab = SettingsTab.memory
 }

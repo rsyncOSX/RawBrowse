@@ -21,6 +21,10 @@ final class DeepAIReviewController {
         set { feature.scope = newValue }
     }
 
+    var isRunning: Bool {
+        feature.isRunning
+    }
+
     var isActionUnavailable: Bool {
         !feature.availability.isAvailable || feature.isRunning
     }

@@ -13,7 +13,7 @@ extension FileBrowserViewModel {
 
     /// Find Sharpest compares two or more selected frames.
     var canFindSharpest: Bool {
-        selection.selectedFileIDs.count >= 2 && isFindSharpestAvailable
+        selection.selectedFileIDs.count >= 2 && isFindSharpestAvailable && !softFrames.isRunning
             && !deepReview.deepAIReviewController.isActionUnavailable
     }
 

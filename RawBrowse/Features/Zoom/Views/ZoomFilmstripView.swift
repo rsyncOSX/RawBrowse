@@ -6,6 +6,7 @@ import SwiftUI
 struct ZoomFilmstripView: View {
     @Environment(SelectionModel.self) private var selection
     @Environment(FileBrowserViewModel.self) private var viewModel
+    @Environment(SoftFrameCheck.self) private var softFrames
 
     var body: some View {
         VStack(spacing: 4) {
@@ -33,10 +34,34 @@ struct ZoomFilmstripView: View {
                 }
             }
             ObservationScope { caption }
+            ObservationScope { evidence }
         }
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
         .background(.black)
+    }
+
+    /// What the soft-frame check says about the image on screen.
+    @ViewBuilder
+    private var evidence: some View {
+        if let id = selection.selectedFile?.id, let frame = softFrames.frames[id] {
+            HStack(spacing: 12) {
+                Label(frame.evidence, systemImage: frame.label == .possiblySoft ? "circle.dotted" : "checkmark.circle")
+                    .help(frame.evidenceHelp)
+                if let focus = frame.focus {
+                    Label(focus, systemImage: frame.landing == .offSubject ? "scope" : "viewfinder")
+                        .help(SoftFrame.focusHelp)
+                }
+                if !softFrames.marks.isEmpty {
+                    SoftFrameHighlightMenu()
+                        .controlSize(.small)
+                }
+            }
+            .font(.caption)
+            .lineLimit(1)
+            .foregroundStyle(.white.opacity(frame.label == .possiblySoft || frame.landing == .offSubject ? 0.95 : 0.65))
+            .padding(.horizontal, 12)
+        }
     }
 
     @ViewBuilder
@@ -71,6 +96,7 @@ private struct ZoomFilmstripCell: View {
     @Environment(SelectionModel.self) private var selection
     @Environment(SettingsModel.self) private var settings
     @Environment(FileBrowserViewModel.self) private var viewModel
+    @Environment(SoftFrameCheck.self) private var softFrames
     let file: BrowserFileItem
 
     @State private var presentation = ThumbnailPresentationModel()
@@ -100,6 +126,7 @@ private struct ZoomFilmstripCell: View {
                         .strokeBorder(isCurrent ? Color.accentColor : isSelected ? .white.opacity(0.85) : .clear,
                                       lineWidth: isCurrent ? 3 : 2)
                 }
+                .overlay(alignment: .bottomLeading) { badges }
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -112,6 +139,41 @@ private struct ZoomFilmstripCell: View {
             }
         }
         .onDisappear { presentation.invalidate() }
+    }
+
+    /// The cells are small, so the marks are symbols; the line below names them.
+    @ViewBuilder
+    private var badges: some View {
+        if let marks = softFrames.marks[file.id] {
+            let mark = marks.shownMark(highlighting: softFrames.highlightedMark)
+            HStack(spacing: 2) {
+                if let mark {
+                    badge(symbol(mark), isHighlighted: mark == softFrames.highlightedMark, help: mark.title)
+                }
+                if marks.isSharpest {
+                    badge("star.fill", help: String(localized: "Sharpest in its burst"))
+                }
+            }
+            .padding(2)
+        }
+    }
+
+    private func symbol(_ mark: SoftFrameMarkKind) -> String {
+        switch mark {
+        case .possiblySoft: "circle.dotted"
+        case .noSubject: "eye.slash"
+        case .offSubject: "scope"
+        }
+    }
+
+    private func badge(_ symbol: String, isHighlighted: Bool = false, help: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(isHighlighted ? Color.black : .white)
+            .padding(2)
+            .background(isHighlighted ? Color.yellow : .black.opacity(0.65), in: .rect(cornerRadius: 3))
+            .help(help)
+            .accessibilityLabel(help)
     }
 
     @ViewBuilder

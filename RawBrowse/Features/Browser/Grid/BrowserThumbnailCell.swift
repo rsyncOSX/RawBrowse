@@ -12,6 +12,9 @@ struct BrowserThumbnailCell: View {
     var assessment: DeepAIReviewAssessment?
     /// `-1` reject, `0` none, `1...5` stars.
     var rating = 0
+    /// From the soft-frame check, when this frame's burst is checked.
+    var softFrameMarks: SoftFrameMarks?
+    var highlightedMark: SoftFrameMarkKind?
 
     @State private var presentation = ThumbnailPresentationModel()
 
@@ -64,20 +67,31 @@ struct BrowserThumbnailCell: View {
                 }
             }
             .overlay(alignment: .bottomLeading) {
-                if let assessment {
-                    DeepAIReviewVerdictBadge(assessment: assessment)
-                        .padding(6)
+                VStack(alignment: .leading, spacing: 4) {
+                    if let mark = softFrameMarks?.shownMark(highlighting: highlightedMark) {
+                        SoftFrameBadge(title: mark.title, help: mark.help, isHighlighted: mark == highlightedMark)
+                    }
+                    if let assessment {
+                        DeepAIReviewVerdictBadge(assessment: assessment)
+                    }
                 }
+                .padding(6)
             }
             .overlay(alignment: .bottomTrailing) {
                 RatingBadge(rating: rating)
                     .padding(6)
             }
             .overlay(alignment: .topLeading) {
-                if showsRAW9Badge {
-                    RAW9ThumbnailBadge(url: file.url)
-                        .padding(6)
+                VStack(alignment: .leading, spacing: 4) {
+                    if showsRAW9Badge {
+                        RAW9ThumbnailBadge(url: file.url)
+                    }
+                    if softFrameMarks?.isSharpest == true {
+                        SoftFrameBadge(title: String(localized: "Sharpest"),
+                                       help: String(localized: "Highest measured sharpness in this burst."))
+                    }
                 }
+                .padding(6)
             }
     }
 

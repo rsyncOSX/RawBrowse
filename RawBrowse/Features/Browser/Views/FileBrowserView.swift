@@ -160,6 +160,7 @@ struct FileBrowserView: View {
                 .accessibilityValue(presentation.isCloseUpsPresented ? "Shown" : "Hidden")
             }
             CLIPIndexToolbarButton()
+            ObservationScope { SoftFramesToolbarButton() }
             ObservationScope {
                 // Stays while its popover is open, so finishing does not close it.
                 if exports.hasContent || presentation.isExportQueuePresented {

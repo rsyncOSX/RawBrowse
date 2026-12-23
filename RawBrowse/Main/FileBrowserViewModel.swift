@@ -30,6 +30,7 @@ final class FileBrowserViewModel {
     let arrangement: BrowserArrangement
     let metadata: BrowserMetadataModel
     let compare = CompareModel()
+    let softFrames: SoftFrameCheck
     /// Bumped to move keyboard focus to the toolbar search field.
     var searchFieldFocusRequest = 0
     @ObservationIgnored private let refreshRunner = LatestTaskRunner()
@@ -56,6 +57,7 @@ final class FileBrowserViewModel {
         deepReview: DeepReviewModel = DeepReviewModel(),
         arrangement: BrowserArrangement = BrowserArrangement(),
         metadata: BrowserMetadataModel = BrowserMetadataModel(),
+        softFrames: SoftFrameCheck? = nil,
     ) {
         self.arrangement = arrangement
         self.metadata = metadata
@@ -66,6 +68,10 @@ final class FileBrowserViewModel {
         self.raw9 = raw9
         clip = CLIPFeatureModel(settings: settings)
         self.deepReview = deepReview
+        self.softFrames = softFrames ?? SoftFrameCheck(access: SoftFrameModelAccess(
+            finder: { await deepReview.outlineFinder() },
+            identity: { deepReview.outlineModelIdentity },
+        ))
         zoom = ZoomModel(settings: settings, raw9: raw9)
         selection = SelectionModel()
         sidebar = SidebarPresentationModel(catalog: catalog)
@@ -77,6 +83,7 @@ final class FileBrowserViewModel {
         }
         contents.scanFinished = { [weak self] in
             guard let self else { return }
+            openSoftFrames()
             updateDisplayedFiles(selectFirst: true)
             automaticSelectionID = clip.semanticSearchActive ? nil : selection.selectedFileID
             loadMetadata()
@@ -97,7 +104,12 @@ final class FileBrowserViewModel {
             guard let self else { return }
             reconcileSelection(previousFiles: shownBeforeChange.files, selectedID: shownBeforeChange.selectedID)
         }
-        contents.diskChangeApplied = { [weak self] in self?.loadMetadata() }
+        contents.diskChangeApplied = { [weak self] in
+            self?.loadMetadata()
+            // Also drops the results of rewritten photos.
+            self?.openSoftFrames()
+        }
+        bindSoftFrames()
         clip.indexPresenceChanged = { [weak catalog] url, present in
             catalog?.setCLIPIndexPresence(present, for: url)
         }
@@ -125,6 +137,7 @@ final class FileBrowserViewModel {
                 await clip.deactivateAndWait()
 
             case .sam3:
+                await self.softFrames.cancelAndWait()
                 await deepReview.deactivateAndWait()
             }
         }
@@ -182,6 +195,7 @@ final class FileBrowserViewModel {
         clip.cancelIndexing()
         deepReview.deepAIReviewController.cancel()
         await downloads.cancelAndWait()
+        await softFrames.cancelAndWait()
         await deepReview.deactivateAndWait()
         await clip.deactivateAndWait()
         // Index completion may have persisted its final summary while we waited.
@@ -263,6 +277,7 @@ final class FileBrowserViewModel {
         zoom.closeZoom()
         zoom.presentation.resetZoomInterfaceState()
         selection.clear()
+        softFrames.reset()
         clip.clearSemanticSearchResults()
         contents.scan(folder, access: catalog.lease(for: folder.url))
         clip.selectFolder(folder.url, root: catalog.outermostRootURL(containing: folder.url),
@@ -282,6 +297,7 @@ final class FileBrowserViewModel {
         let primaryURL = selection.selectedFile?.url.standardizedFileURL
         deepReview.deepAIReviewController.cancel()
         zoom.closeZoom()
+        softFrames.reset()
         clip.clearSemanticSearchResults()
         let scan = contents.scan(folder, access: catalog.lease(for: folder.url))
         clip.validateCatalogCLIPIndex(at: folder.url.standardizedFileURL)
@@ -368,6 +384,7 @@ final class FileBrowserViewModel {
         clip.clearCatalogCLIPIndexes()
         zoom.closeZoom()
         contents.clear()
+        softFrames.reset()
         metadata.clear()
         selection.clear()
         clip.selectFolder(nil, root: nil)
@@ -391,6 +408,7 @@ final class FileBrowserViewModel {
             refreshRunner.cancel()
             zoom.closeZoom()
             contents.clear()
+            softFrames.reset()
             metadata.clear()
             selection.clear()
             clip.selectFolder(nil, root: nil)

@@ -13,6 +13,7 @@ nonisolated enum ZoomOverlayKeyAction: Equatable {
     case togglePreview
     case toggleFocusPoints
     case toggleUneditedRAW
+    case nextPossiblySoft
 
     nonisolated static func resolve(
         characters: String?,
@@ -47,7 +48,8 @@ nonisolated enum ZoomOverlayKeyAction: Equatable {
         "p": .togglePreview, "P": .togglePreview,
         "a": .toggleFocusPoints, "A": .toggleFocusPoints,
         "x": .escape, "X": .escape,
-        "\\": .toggleUneditedRAW
+        "\\": .toggleUneditedRAW,
+        "v": .nextPossiblySoft, "V": .nextPossiblySoft
     ]
 
     private nonisolated static func action(for characters: String?) -> ZoomOverlayKeyAction? {

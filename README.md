@@ -37,6 +37,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## What's new in 1.3.3
 
+- **Check for soft frames**, as in RawCull: the **Soft Frames** button finds the bursts in the open folder, measures each frame with SAM 3, and marks **Sharpest**, **Possibly soft**, **No subject** and **Off subject**. Highlight one kind of mark to pick it out. See [Soft frames](#soft-frames).
 - **Find Sharpest looks at the animal's head**: for birds and other animals, it now measures the animal and its head in the camera's full-size preview, where slight blur shows. Soft frames are marked **Possibly soft** and rank after the others, also when a whole burst is soft. This takes a few seconds more per photo; repeating a review is quicker until you quit RawBrowse. People and cars are compared as before.
 
 ## What's new in 1.3.2
@@ -187,7 +188,7 @@ These start at the decoder's default for each photo. Controls that Apple's RAW 9
 
 ## AI features
 
-All AI runs on your Mac with Apple's Core AI. Search, Find Similar, Find Sharpest and the index actions are also listed in the **AI** menu.
+All AI runs on your Mac with Apple's Core AI. Search, Find Similar, Find Sharpest, the soft-frame check and the index actions are also listed in the **AI** menu.
 
 ### AI models
 
@@ -196,7 +197,7 @@ Open **RawBrowse › Settings › AI Models**, then **Download AI Models**:
 | Model | Used for | Notes |
 |---|---|---|
 | DataComp CLIP | Text search, Find Similar, subject labels for Find Sharpest | |
-| Meta SAM 3 | Find Sharpest subject masks | Requires accepting the SAM licence first |
+| Meta SAM 3 | Find Sharpest and the soft-frame check | Requires accepting the SAM licence first |
 
 Models download from [rsyncOSX/AI-models](https://github.com/rsyncOSX/AI-models) using its `manifest.json`. Every file is checked against the manifest's size and SHA-256 before the model is installed. Downloads show progress and can be cancelled, retried, removed and shown in Finder. If the manifest isn't published, the app says so.
 
@@ -233,6 +234,25 @@ Progress and **Cancel** show in the bar below the grid while it runs. When it fi
 
 To compare frames yourself, double-click one to open zoom, press S to show the subject outline, and use the arrow keys to move between frames. With more than 12 frames selected, the 12 sharpest are reviewed.
 
+### Soft frames
+
+Open a folder and click **Soft Frames** in the toolbar, then **Check for Soft Frames** (also in the **AI** menu). It needs the SAM 3 model and never changes ratings or files.
+
+1. RawBrowse sorts the photos into bursts as RawCull does: neighbors in capture order that look alike, taken within two seconds with the same camera and exposure. Single photos are not checked.
+2. Each burst frame is measured inside the subject's outline, and the animal's head, in the camera's full-size preview. The first run takes a few seconds per photo. **Cancel** keeps the frames already measured.
+3. The grid switches to **Capture Time** order and heads each burst with its counts.
+
+The marks on a thumbnail:
+
+- **Sharpest**: the highest measured sharpness in its burst;
+- **Possibly soft**: little fine detail in the head, or, without a clear head, less than half the detail of the burst's sharpest frame;
+- **No subject**: no bird or animal was found;
+- **Off subject**: the camera's focus point landed beside the subject.
+
+A thumbnail has room for one of the last three. **Highlight** below the grid colors one kind yellow and shows it on every frame that has it. Press V for the next possibly soft frame. In zoom, a line below the thumbnail row says how sharp the photo is compared with its burst, where it was measured and where focus landed.
+
+Results are saved in RawBrowse's cache, so a checked folder shows its marks again until a photo or the model changes. They are not shared with RawCull, and RawCull's bursts can differ if it uses CLIP similarity.
+
 ## Keyboard shortcuts
 
 | Where | Shortcut | Action |
@@ -246,6 +266,7 @@ To compare frames yourself, double-click one to open zoom, press S to show the s
 | Grid | Arrow keys, N, P | Change selection |
 | Grid | Return | Show only the photo (P shows the zoom controls) |
 | Grid, Zoom | ⌘K | Compare two to four selected photos |
+| Grid, Zoom | V | Next possibly soft frame |
 | Zoom | ⌘-click / ⇧-click thumbnail | Select more photos to compare |
 | Grid, Zoom | ⌥⌘R | Show in Finder |
 | Compare | + / − / 0 | Zoom all photos in / out / fit |

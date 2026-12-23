@@ -22,6 +22,7 @@ private struct BrowserWorkspaceEnvironment: ViewModifier {
             .environment(workspace.arrangement)
             .environment(workspace.metadata)
             .environment(workspace.compare)
+            .environment(workspace.softFrames)
     }
 }
 

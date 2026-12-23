@@ -343,7 +343,7 @@ struct BrowserZoomOverlayView: View {
             dismiss()
             return .handled
         }
-        .onKeyPress(characters: CharacterSet(charactersIn: "+-jJrRsSaAeEpPxX\\")) { press in
+        .onKeyPress(characters: CharacterSet(charactersIn: "+-jJrRsSaAeEpPvVxX\\")) { press in
             handleKeyAction(ZoomOverlayKeyAction.resolve(
                 characters: press.characters,
                 keyCode: 0,
@@ -939,6 +939,10 @@ struct BrowserZoomOverlayView: View {
 
         case .toggleFocusPoints:
             toggleFocusPoint()
+            return .handled
+
+        case .nextPossiblySoft:
+            viewModel.selectNextPossiblySoft()
             return .handled
 
         case .toggleUneditedRAW:

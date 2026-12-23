@@ -20,6 +20,8 @@ struct BrowserGridView: View {
 
     @Environment(CompareModel.self) private var compare
 
+    @Environment(SoftFrameCheck.self) private var softFrames
+
     @Environment(FileBrowserViewModel.self) private var viewModel
     @FocusState private var isFocused: Bool
     @State private var horizontalThumbnailCount = 1
@@ -40,26 +42,16 @@ struct BrowserGridView: View {
             let assessments = deepReview.deepAIReviewController.latestAssessmentsByFileID
             ScrollView {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: gridSpacing) {
-                    ForEach(selection.displayedFiles) { file in
-                        BrowserThumbnailCell(
-                            file: file,
-                            isFocused: selection.selectedFileID == file.id,
-                            isSelected: selection.selectedFileIDs.contains(file.id),
-                            thumbnailSize: settingsModel.values.thumbnailSizeGrid,
-                            displayPath: clip.isShowingSemanticResults ? file.url.path : nil,
-                            showsRAW9Badge: clip.isShowingSemanticResults,
-                            assessment: assessments[file.id],
-                            rating: metadata.metadata[file.url]?.rating ?? 0,
-                        )
-                        .onTapGesture {
-                            select(file)
+                    if viewModel.showsBurstHeaders {
+                        ForEach(viewModel.gridSections) { section in
+                            Section {
+                                ForEach(section.files) { cell($0, assessment: assessments[$0.id]) }
+                            } header: {
+                                burstHeader(section.burst)
+                            }
                         }
-                        .onTapGesture(count: 2) {
-                            viewModel.openZoom(for: file)
-                        }
-                        // Menu content reads selection and CLIP state; keep those reads
-                        // out of the grid so they do not rebuild every cell.
-                        .contextMenu { ObservationScope { contextMenu(for: file) } }
+                    } else {
+                        ForEach(selection.displayedFiles) { cell($0, assessment: assessments[$0.id]) }
                     }
                 }
                 .padding(gridPadding)
@@ -148,6 +140,9 @@ struct BrowserGridView: View {
                         Text("\(selection.selectedFileIDs.count) selected")
                     }
                     Spacer()
+                    if !softFrames.marks.isEmpty, !clip.isShowingSemanticResults {
+                        SoftFrameHighlightMenu()
+                    }
                     if clip.isShowingSemanticResults {
                         Button("Back to Folder", systemImage: "arrow.uturn.backward") {
                             clip.clearSemanticSearchResults()
@@ -198,15 +193,19 @@ struct BrowserGridView: View {
             return .handled
         }
         .onKeyPress(.upArrow) {
-            viewModel.navigateSelection(by: -horizontalThumbnailCount)
+            viewModel.navigateSelection(rows: -1, columns: horizontalThumbnailCount)
             return .handled
         }
         .onKeyPress(.downArrow) {
-            viewModel.navigateSelection(by: horizontalThumbnailCount)
+            viewModel.navigateSelection(rows: 1, columns: horizontalThumbnailCount)
             return .handled
         }
         .onKeyPress(.return) {
             viewModel.togglePreview()
+            return .handled
+        }
+        .onKeyPress(characters: CharacterSet(charactersIn: "vV")) { _ in
+            viewModel.selectNextPossiblySoft()
             return .handled
         }
         .onKeyPress(characters: CharacterSet(charactersIn: "nNpP")) { press in
@@ -221,6 +220,46 @@ struct BrowserGridView: View {
                 break
             }
             return .handled
+        }
+    }
+
+    private func cell(_ file: BrowserFileItem, assessment: DeepAIReviewAssessment?) -> some View {
+        BrowserThumbnailCell(
+            file: file,
+            isFocused: selection.selectedFileID == file.id,
+            isSelected: selection.selectedFileIDs.contains(file.id),
+            thumbnailSize: settingsModel.values.thumbnailSizeGrid,
+            displayPath: clip.isShowingSemanticResults ? file.url.path : nil,
+            showsRAW9Badge: clip.isShowingSemanticResults,
+            assessment: assessment,
+            rating: metadata.metadata[file.url]?.rating ?? 0,
+            softFrameMarks: softFrames.marks[file.id],
+            highlightedMark: softFrames.highlightedMark,
+        )
+        .onTapGesture {
+            select(file)
+        }
+        .onTapGesture(count: 2) {
+            viewModel.openZoom(for: file)
+        }
+        // Menu content reads selection and CLIP state; keep those reads
+        // out of the grid so they do not rebuild every cell.
+        .contextMenu { ObservationScope { contextMenu(for: file) } }
+    }
+
+    /// The photos between two bursts get a plain line.
+    @ViewBuilder
+    private func burstHeader(_ burst: Int?) -> some View {
+        if let burst, softFrames.summaries.indices.contains(burst) {
+            let summary = softFrames.summaries[burst]
+            Text(summary.title)
+                .font(.callout.weight(.medium))
+                .foregroundStyle(summary.hasMarks ? .primary : .secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 6)
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            Divider()
         }
     }
 

@@ -50,6 +50,12 @@ struct RawBrowseCommands: Commands {
             Button("Find Sharpest", systemImage: "sparkle.magnifyingglass") { viewModel.findSharpest() }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(!viewModel.canFindSharpest)
+            Button("Check for Soft Frames", systemImage: "circle.dotted") {
+                openWindow(id: "main-window")
+                presentation.isSoftFramesPopoverPresented = true
+                viewModel.softFrames.start()
+            }
+            .disabled(viewModel.softFrames.files.count < 2 || viewModel.softFrames.isRunning)
             Divider()
             if viewModel.clip.isIndexing {
                 Button("Cancel Indexing", systemImage: "stop.circle") { viewModel.clip.cancelIndexing() }

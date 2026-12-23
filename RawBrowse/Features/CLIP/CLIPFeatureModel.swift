@@ -137,6 +137,9 @@ final class CLIPFeatureModel {
         indexStatuses[directory.cachedStandardizedFileURL]
     }
 
+    /// Indexing waits while the soft-frame check uses the Mac's memory for SAM 3.
+    @ObservationIgnored var isBlockedByOtherAIWork: @MainActor () -> Bool = { false }
+
     var canIndexSelectedFolder: Bool {
         defaultIndexingDirectoryURL != nil && canStartIndexing
     }
@@ -144,6 +147,7 @@ final class CLIPFeatureModel {
     /// Whether an index can be built now for any folder.
     var canStartIndexing: Bool {
         !isRuntimeSuspended
+            && !isBlockedByOtherAIWork()
             && clipProvider != nil
             && !isIndexing
             && !isPreparingIndexing
@@ -296,7 +300,7 @@ final class CLIPFeatureModel {
     @discardableResult
     func requestIndexing(directory: URL, origin: CLIPIndexingOrigin = .browser) -> Task<Void, Never>? {
         let directory = directory.standardizedFileURL
-        guard !isRuntimeSuspended, !isIndexing, !isPreparingIndexing else { return nil }
+        guard !isRuntimeSuspended, !isIndexing, !isPreparingIndexing, !isBlockedByOtherAIWork() else { return nil }
         pendingIndexAbsorption = nil
         isPreparingIndexing = true
         let find = findNestedIndexes

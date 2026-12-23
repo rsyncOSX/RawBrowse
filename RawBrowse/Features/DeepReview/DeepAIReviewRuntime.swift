@@ -16,6 +16,13 @@ final class DeepAIReviewRuntime {
     private var subjectMaskSelector: SubjectMaskSelector
     private var activeModelIdentity: ModelIdentity?
     private var outlineMeasurer: SubjectOutlineMeasurer?
+    /// The SAM 3 outline finder, shared with the soft-frame check. Nil without the model.
+    private(set) var outlineFinder: (any SubjectOutlineFinding)?
+
+    /// Identifies the installed model, so saved results from another one are not reused.
+    var outlineModelIdentity: String? {
+        outlineFinder == nil ? nil : activeModelIdentity?.artifactIdentifier
+    }
 
     init() {
         let maskDirectory = Self.defaultMaskDirectory()
@@ -157,7 +164,8 @@ final class DeepAIReviewRuntime {
                 stores: subjectMaskStores,
                 maxSide: inputMaxSide,
             )
-            outlineMeasurer = Self.makeOutlineMeasurer(provider: provider)
+            outlineFinder = Self.makeOutlineFinder(provider: provider)
+            outlineMeasurer = outlineFinder.map { SubjectOutlineMeasurer(finder: $0) }
             subjectMaskRepository = repository
             subjectMaskSelector = SubjectMaskSelector(
                 repository: repository,
@@ -181,13 +189,13 @@ final class DeepAIReviewRuntime {
         )
     }
 
-    private static func makeOutlineMeasurer(provider: any SubjectSegmenting) -> SubjectOutlineMeasurer? {
+    private static func makeOutlineFinder(provider: any SubjectSegmenting) -> (any SubjectOutlineFinding)? {
         guard let provider = provider as? any ObjectInstanceSegmenting,
               let service = try? ObjectSegmentationService(
                   provider: provider, maxSide: SubjectOutlineDetail.outlineImageSize, maximumInstanceCount: 4,
               )
         else { return nil }
-        return SubjectOutlineMeasurer(finder: SAM3SubjectOutlineFinder(service: service))
+        return SAM3SubjectOutlineFinder(service: service)
     }
 
     private func installUnavailable(
@@ -204,6 +212,7 @@ final class DeepAIReviewRuntime {
                                                   segmentationService: SegmentationService(provider: provider, stores: subjectMaskStores, maxSide: inputMaxSide))
         activeModelIdentity = nil
         outlineMeasurer = nil
+        outlineFinder = nil
         controller.install(
             service: nil,
             maskLoader: nil,
