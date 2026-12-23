@@ -42,17 +42,7 @@ struct BrowserGridView: View {
             let assessments = deepReview.deepAIReviewController.latestAssessmentsByFileID
             ScrollView {
                 LazyVGrid(columns: columns, alignment: .leading, spacing: gridSpacing) {
-                    if viewModel.showsBurstHeaders {
-                        ForEach(viewModel.gridSections) { section in
-                            Section {
-                                ForEach(section.files) { cell($0, assessment: assessments[$0.id]) }
-                            } header: {
-                                burstHeader(section.burst)
-                            }
-                        }
-                    } else {
-                        ForEach(selection.displayedFiles) { cell($0, assessment: assessments[$0.id]) }
-                    }
+                    ForEach(selection.displayedFiles) { cell($0, assessment: assessments[$0.id]) }
                 }
                 .padding(gridPadding)
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .top)
@@ -193,11 +183,11 @@ struct BrowserGridView: View {
             return .handled
         }
         .onKeyPress(.upArrow) {
-            viewModel.navigateSelection(rows: -1, columns: horizontalThumbnailCount)
+            viewModel.navigateSelection(by: -horizontalThumbnailCount)
             return .handled
         }
         .onKeyPress(.downArrow) {
-            viewModel.navigateSelection(rows: 1, columns: horizontalThumbnailCount)
+            viewModel.navigateSelection(by: horizontalThumbnailCount)
             return .handled
         }
         .onKeyPress(.return) {
@@ -245,22 +235,6 @@ struct BrowserGridView: View {
         // Menu content reads selection and CLIP state; keep those reads
         // out of the grid so they do not rebuild every cell.
         .contextMenu { ObservationScope { contextMenu(for: file) } }
-    }
-
-    /// The photos between two bursts get a plain line.
-    @ViewBuilder
-    private func burstHeader(_ burst: Int?) -> some View {
-        if let burst, softFrames.summaries.indices.contains(burst) {
-            let summary = softFrames.summaries[burst]
-            Text(summary.title)
-                .font(.callout.weight(.medium))
-                .foregroundStyle(summary.hasMarks ? .primary : .secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 6)
-                .accessibilityAddTraits(.isHeader)
-        } else {
-            Divider()
-        }
     }
 
     /// Compare and Find Sharpest need at least two photos; until then they are hidden.

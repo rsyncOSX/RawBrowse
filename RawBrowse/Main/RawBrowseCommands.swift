@@ -55,7 +55,7 @@ struct RawBrowseCommands: Commands {
                 presentation.isSoftFramesPopoverPresented = true
                 viewModel.softFrames.start()
             }
-            .disabled(viewModel.softFrames.files.count < 2 || viewModel.softFrames.isRunning)
+            .disabled(viewModel.softFrames.files.isEmpty || viewModel.softFrames.isRunning)
             Divider()
             if viewModel.clip.isIndexing {
                 Button("Cancel Indexing", systemImage: "stop.circle") { viewModel.clip.cancelIndexing() }

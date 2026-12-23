@@ -150,9 +150,6 @@ private struct ZoomFilmstripCell: View {
                 if let mark {
                     badge(symbol(mark), isHighlighted: mark == softFrames.highlightedMark, help: mark.title)
                 }
-                if marks.isSharpest {
-                    badge("star.fill", help: String(localized: "Sharpest in its burst"))
-                }
             }
             .padding(2)
         }

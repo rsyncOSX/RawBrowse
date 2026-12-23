@@ -37,7 +37,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## What's new in 1.3.3
 
-- **Check for soft frames**, as in RawCull: the **Soft Frames** button finds the bursts in the open folder, measures each frame with SAM 3, and marks **Sharpest**, **Possibly soft**, **No subject** and **Off subject**. Highlight one kind of mark to pick it out. See [Soft frames](#soft-frames).
+- **Check for soft frames**, as in RawCull: the **Soft Frames** button measures every photo in the open folder with SAM 3 and marks **Possibly soft**, **No subject** and **Off subject**. Highlight one kind of mark to pick it out. See [Soft frames](#soft-frames).
 - **Find Sharpest looks at the animal's head**: for birds and other animals, it now measures the animal and its head in the camera's full-size preview, where slight blur shows. Soft frames are marked **Possibly soft** and rank after the others, also when a whole burst is soft. This takes a few seconds more per photo; repeating a review is quicker until you quit RawBrowse. People and cars are compared as before.
 
 ## What's new in 1.3.2
@@ -238,20 +238,18 @@ To compare frames yourself, double-click one to open zoom, press S to show the s
 
 Open a folder and click **Soft Frames** in the toolbar, then **Check for Soft Frames** (also in the **AI** menu). It needs the SAM 3 model and never changes ratings or files.
 
-1. RawBrowse sorts the photos into bursts as RawCull does: neighbors in capture order that look alike, taken within two seconds with the same camera and exposure. Single photos are not checked.
-2. Each burst frame is measured inside the subject's outline, and the animal's head, in the camera's full-size preview. The first run takes a few seconds per photo. **Cancel** keeps the frames already measured.
-3. The grid switches to **Capture Time** order and heads each burst with its counts.
+1. Every photo in the folder is checked, one at a time: SAM 3 finds the animal and its head in the camera's full-size preview. The first run takes a few seconds per photo. **Cancel** keeps the photos already measured.
+2. Marks appear on the thumbnails as the check goes.
 
-The marks on a thumbnail:
+The marks:
 
-- **Sharpest**: the highest measured sharpness in its burst;
-- **Possibly soft**: little fine detail in the head, or, without a clear head, less than half the detail of the burst's sharpest frame;
+- **Possibly soft**: little fine detail in the head. The limit is fixed, so photos are not compared with each other. A photo without a clear head is not judged;
 - **No subject**: no bird or animal was found;
 - **Off subject**: the camera's focus point landed beside the subject.
 
-A thumbnail has room for one of the last three. **Highlight** below the grid colors one kind yellow and shows it on every frame that has it. Press V for the next possibly soft frame. In zoom, a line below the thumbnail row says how sharp the photo is compared with its burst, where it was measured and where focus landed.
+A thumbnail has room for one mark. **Highlight** below the grid colors one kind yellow and shows it on every photo that has it. Press V for the next possibly soft photo. In zoom, a line below the thumbnail row says how the head was judged and where focus landed.
 
-Results are saved in RawBrowse's cache, so a checked folder shows its marks again until a photo or the model changes. They are not shared with RawCull, and RawCull's bursts can differ if it uses CLIP similarity.
+Results are saved in RawBrowse's cache, so a checked folder shows its marks again until a photo or the model changes. They are not shared with RawCull, which checks bursts instead.
 
 ## Keyboard shortcuts
 

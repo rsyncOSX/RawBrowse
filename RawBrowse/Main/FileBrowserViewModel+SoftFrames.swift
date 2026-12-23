@@ -3,13 +3,6 @@ import Foundation
 /// Connects the soft-frame check to the open folder, the model and the grid.
 extension FileBrowserViewModel {
     func bindSoftFrames() {
-        softFrames.foundBursts = { [weak self] in
-            guard let self, !softFrames.bursts.isEmpty else { return }
-            // Bursts are runs in capture order, so their headers need that order.
-            if arrangement.sortKey != .captureTime {
-                arrangement.sortKey = .captureTime
-            }
-        }
         softFrames.blockedReason = { [weak self] in
             guard let self else { return nil }
             if deepReview.deepAIReviewController.isRunning {
@@ -41,26 +34,6 @@ extension FileBrowserViewModel {
     func openSoftFrames() {
         guard let folder = contents.selectedFolder else { return }
         softFrames.open(folder.url, files: contents.files.map { SoftFrameFile(id: $0.id, url: $0.url) })
-    }
-
-    /// Whether the grid heads each burst: in capture order, when a check has found bursts.
-    var showsBurstHeaders: Bool {
-        !softFrames.bursts.isEmpty && arrangement.sortKey == .captureTime && !clip.semanticSearchActive
-    }
-
-    var gridSections: [SoftFrameGridSection<BrowserFileItem>] {
-        SoftFrameGridSection.sections(selection.displayedFiles) { softFrames.burstIndex[$0] }
-    }
-
-    /// Up and down in the grid. A burst header starts a new row.
-    func navigateSelection(rows delta: Int, columns: Int) {
-        guard showsBurstHeaders, !zoom.presentation.zoomOverlayVisible, let current = selection.selectedFileID else {
-            navigateSelection(by: delta * columns)
-            return
-        }
-        if let next = SoftFrameGridSection.neighbor(of: current, rows: delta, columns: columns, in: gridSections) {
-            selection.selectOnlyFile(next)
-        }
     }
 
     func selectNextPossiblySoft() {

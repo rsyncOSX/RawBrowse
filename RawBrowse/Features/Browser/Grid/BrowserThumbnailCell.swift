@@ -12,7 +12,7 @@ struct BrowserThumbnailCell: View {
     var assessment: DeepAIReviewAssessment?
     /// `-1` reject, `0` none, `1...5` stars.
     var rating = 0
-    /// From the soft-frame check, when this frame's burst is checked.
+    /// From the soft-frame check, when this photo is checked.
     var softFrameMarks: SoftFrameMarks?
     var highlightedMark: SoftFrameMarkKind?
 
@@ -85,10 +85,6 @@ struct BrowserThumbnailCell: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if showsRAW9Badge {
                         RAW9ThumbnailBadge(url: file.url)
-                    }
-                    if softFrameMarks?.isSharpest == true {
-                        SoftFrameBadge(title: String(localized: "Sharpest"),
-                                       help: String(localized: "Highest measured sharpness in this burst."))
                     }
                 }
                 .padding(6)

@@ -18,7 +18,6 @@
 		E9AA4500305999690019DE2E /* PhotoAIContracts in Frameworks */ = {isa = PBXBuildFile; productRef = E9AA44FF305999690019DE2E /* PhotoAIContracts */; };
 		E9AA4502305999690019DE2E /* PhotoAIStorage in Frameworks */ = {isa = PBXBuildFile; productRef = E9AA4501305999690019DE2E /* PhotoAIStorage */; };
 		E9AA4504305999690019DE2E /* PhotoAIWorkflows in Frameworks */ = {isa = PBXBuildFile; productRef = E9AA4503305999690019DE2E /* PhotoAIWorkflows */; };
-		E9AA4506305999690019DE2E /* VisionFeaturePrintBackend in Frameworks */ = {isa = PBXBuildFile; productRef = E9AA4505305999690019DE2E /* VisionFeaturePrintBackend */; };
 		E9BCDDC92FF6962A004A4A95 /* RawParserKit in Frameworks */ = {isa = PBXBuildFile; productRef = E9BCDDC82FF6962A004A4A95 /* RawParserKit */; };
 		E9F81C57309DB1D400A6DBBE /* PhotoEvidenceUI in Frameworks */ = {isa = PBXBuildFile; productRef = E99369ED309DA25700495468 /* PhotoEvidenceUI */; };
 		E9F81C58309DB1D400A6DBBE /* PhotoEvidenceEngine in Frameworks */ = {isa = PBXBuildFile; productRef = E99369EB309DA25700495468 /* PhotoEvidenceEngine */; };
@@ -80,7 +79,6 @@
 				E9FF6C1D30A3029300DEF266 /* PhotoAnalysisKit in Frameworks */,
 				E99369EA309DA25700495468 /* PhotoEvidenceContracts in Frameworks */,
 				FB0000010000000000000001 /* RawCullCore in Frameworks */,
-				E9AA4506305999690019DE2E /* VisionFeaturePrintBackend in Frameworks */,
 				E9AA44FE305999690019DE2E /* CoreAISAM3Backend in Frameworks */,
 				E9BCDDC92FF6962A004A4A95 /* RawParserKit in Frameworks */,
 				E9AA44FA305999690019DE2E /* CoreAIEfficientSAMBackend in Frameworks */,
@@ -171,7 +169,6 @@
 				E9AA44FF305999690019DE2E /* PhotoAIContracts */,
 				E9AA4501305999690019DE2E /* PhotoAIStorage */,
 				E9AA4503305999690019DE2E /* PhotoAIWorkflows */,
-				E9AA4505305999690019DE2E /* VisionFeaturePrintBackend */,
 				E9825225305081A400231F61 /* PhotoAnalysisKit */,
 			);
 			productName = RawBrowse;
@@ -659,11 +656,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E9AA44F6305999690019DE2E /* XCRemoteSwiftPackageReference "PhotoAIKit" */;
 			productName = PhotoAIWorkflows;
-		};
-		E9AA4505305999690019DE2E /* VisionFeaturePrintBackend */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = E9AA44F6305999690019DE2E /* XCRemoteSwiftPackageReference "PhotoAIKit" */;
-			productName = VisionFeaturePrintBackend;
 		};
 		E9BCDDC82FF6962A004A4A95 /* RawParserKit */ = {
 			isa = XCSwiftPackageProductDependency;

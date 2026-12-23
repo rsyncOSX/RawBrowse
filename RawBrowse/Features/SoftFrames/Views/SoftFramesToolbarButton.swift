@@ -23,8 +23,8 @@ struct SoftFramesToolbarButton: View {
                 }
             }
         }
-        .disabled(check.files.count < 2 && !check.isRunning)
-        .help("Check the bursts in this folder for soft frames")
+        .disabled(check.files.isEmpty && !check.isRunning)
+        .help("Check the photos in this folder for soft frames")
         .popover(isPresented: $presentation.isSoftFramesPopoverPresented, arrowEdge: .bottom) {
             SoftFramesPopover()
         }
@@ -47,7 +47,7 @@ private struct SoftFramesPopover: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            detail(String(localized: "Finds the bursts in this folder, measures sharpness inside the bird or animal with SAM 3, and marks soft frames. Single photos are not checked."))
+            detail(String(localized: "Checks every photo in this folder: finds the bird or animal with SAM 3, measures fine detail in its head, and marks soft frames. Photos without a clear head are not judged."))
             if case .missing = deepReview.sam3ModelStatus {
                 missingModel
             } else if case .invalid = deepReview.sam3ModelStatus {
@@ -83,14 +83,13 @@ private struct SoftFramesPopover: View {
         } else if case .cancelled = check.phase {
             detail(String(localized: "Cancelled. Measured frames are kept."))
         }
-        if check.bursts.isEmpty {
-            detail(check.isComplete
-                ? String(localized: "No bursts were found in this folder.")
-                : String(localized: "\(check.files.count) photos. Only those in bursts are measured, at about \(Int(check.secondsPerPhoto.rounded())) seconds each."))
+        if check.checkedCount == 0 {
+            detail(String(localized: "\(check.files.count) photos, at about \(Int(check.secondsPerPhoto.rounded())) seconds each."))
         } else {
-            detail(String(localized: "\(check.checkedBurstCount) of \(check.summaries.count) bursts checked."))
-            if check.checkedBurstCount > 0 {
-                detail(found)
+            detail(String(localized: "\(check.checkedCount) of \(check.files.count) photos checked."))
+            detail(found)
+            if check.notJudgedCount > 0 {
+                detail(String(localized: "\(check.notJudgedCount) not judged: no clear head."))
             }
         }
     }
@@ -113,13 +112,13 @@ private struct SoftFramesPopover: View {
             if let reason = check.blockedReason() {
                 detail(reason)
             } else if check.photosToMeasure > 0 {
-                detail(String(localized: "\(check.photosToMeasure) frames to measure, \(timeText(check.photosToMeasure))."))
+                detail(String(localized: "\(check.photosToMeasure) photos to measure, \(timeText(check.photosToMeasure))."))
             }
         }
     }
 
     private var runTitle: String {
-        check.checkedBurstCount > 0 || check.phase == .cancelled
+        check.checkedCount > 0 || check.phase == .cancelled
             ? String(localized: "Continue Check")
             : String(localized: "Check for Soft Frames")
     }
@@ -127,13 +126,9 @@ private struct SoftFramesPopover: View {
     private var progress: some View {
         VStack(alignment: .leading, spacing: 6) {
             switch check.phase {
-            case let .grouping(done, total):
-                ProgressView(value: Double(done), total: Double(max(total, 1)))
-                detail(String(localized: "Finding bursts: \(done) of \(total) photos"))
-
             case .measuring:
                 ProgressView(value: Double(check.completedPhotos), total: Double(max(check.totalPhotos, 1)))
-                detail(String(localized: "\(check.completedPhotos) of \(check.totalPhotos) frames · \(timeText(check.totalPhotos - check.completedPhotos)) left"))
+                detail(String(localized: "\(check.completedPhotos) of \(check.totalPhotos) photos · \(timeText(check.totalPhotos - check.completedPhotos)) left"))
 
             case .cancelling:
                 ProgressView()
