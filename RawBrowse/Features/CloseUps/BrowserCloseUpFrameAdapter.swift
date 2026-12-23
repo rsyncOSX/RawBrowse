@@ -1,5 +1,4 @@
 import Foundation
-import ImageIO
 import PhotoEvidenceContracts
 import RawParserKit
 
@@ -31,19 +30,10 @@ nonisolated enum BrowserCloseUpAFPoint {
             let point = metadata?.focusPoint.map {
                 CGPoint(x: $0.normalizedX, y: $0.normalizedY)
             }
-            result[frame.id] = availability(frame: frame, point: point, orientation: orientation(for: frame.id))
+            result[frame.id] = availability(frame: frame, point: point, orientation: FocusPointOrientation.orientation(for: frame.id))
         }
         try Task.checkCancellation()
         return result
-    }
-
-    static func orientation(for url: URL) -> UInt32? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        else { return nil }
-        let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
-        return (properties[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value
-            ?? (tiff?[kCGImagePropertyTIFFOrientation] as? NSNumber)?.uint32Value ?? 1
     }
 
     static func availability(frame: CloseUpFrame, point: CGPoint?, orientation: UInt32?) -> CloseUpAFPointAvailability {
@@ -54,17 +44,7 @@ nonisolated enum BrowserCloseUpAFPoint {
         guard let orientation, (1 ... 8).contains(orientation) else {
             return .unavailable(reason: "Image orientation is unavailable for AF placement.")
         }
-        let x = point.x, y = point.y
-        let center: CGPoint = switch orientation {
-        case 2: CGPoint(x: 1 - x, y: y)
-        case 3: CGPoint(x: 1 - x, y: 1 - y)
-        case 4: CGPoint(x: x, y: 1 - y)
-        case 5: CGPoint(x: y, y: x)
-        case 6: CGPoint(x: 1 - y, y: x)
-        case 7: CGPoint(x: 1 - y, y: 1 - x)
-        case 8: CGPoint(x: y, y: 1 - x)
-        default: point
-        }
+        let center = FocusPointOrientation.oriented(point, orientation: orientation)
         guard let target = CloseUpAFPoint(frame: frame, center: center) else {
             return .unavailable(reason: "Recorded AF coordinates are invalid.")
         }

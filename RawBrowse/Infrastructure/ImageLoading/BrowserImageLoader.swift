@@ -345,10 +345,12 @@ actor BrowserImageLoader {
         try await fullSizeCache.clear()
     }
 
+    /// The file's EXIF facts, with the focus point placed in the upright image.
     func metadata(for url: URL) async -> RawImageMetadata? {
         let access = await CatalogAccess.shared.lease(for: url)
         defer { withExtendedLifetime(access) {} }
-        return await RawParserKit.RawImageLoader.shared.metadata(for: url)
+        guard let metadata = await RawParserKit.RawImageLoader.shared.metadata(for: url) else { return nil }
+        return await FocusPointOrientation.upright(metadata, of: url)
     }
 
     @concurrent static func resizedPreview(_ image: CGImage, maxPixelSize: Int) async -> CGImage? {

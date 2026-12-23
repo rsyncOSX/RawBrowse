@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 @testable import RawBrowse
+import RawParserKit
 import Testing
 
 /// Ported from RawCull, with the bursts found by a stand-in instead of Vision.
@@ -143,7 +144,7 @@ struct SoftFrameCheckTests {
         #expect(check.bursts.isEmpty && check.marks.isEmpty)
     }
 
-    @Test func `a check that is blocked says why`() async throws {
+    @Test func `a check that is blocked says why`() throws {
         let files = try makeFiles(["sharp", "soft"])
         let check = makeCheck(bursts: [files])
         check.blockedReason = { "Available when indexing finishes." }
@@ -181,9 +182,17 @@ struct SoftFrameCheckTests {
 
     @Test func `focus points are turned upright`() {
         let point = CGPoint(x: 0.2, y: 0.3)
-        #expect(VisionBurstFinder.oriented(point, orientation: 1) == point)
-        #expect(VisionBurstFinder.oriented(point, orientation: 6) == CGPoint(x: 0.7, y: 0.2))
-        #expect(VisionBurstFinder.oriented(point, orientation: 8) == CGPoint(x: 0.3, y: 0.8))
+        #expect(FocusPointOrientation.oriented(point, orientation: 1) == point)
+        #expect(FocusPointOrientation.oriented(point, orientation: 6) == CGPoint(x: 0.7, y: 0.2))
+        #expect(FocusPointOrientation.oriented(point, orientation: 8) == CGPoint(x: 0.3, y: 0.8))
+
+        let recorded = RawImageMetadata(
+            camera: "Camera", lens: nil, exposure: nil, aperture: nil, focalLength: nil, iso: nil, capturedAt: nil,
+            dimensions: nil, focusPoint: RawFocusPoint(normalizedX: 0.2, normalizedY: 0.3),
+        )
+        let upright = FocusPointOrientation.upright(recorded, orientation: 6)
+        #expect(upright.focusPoint == RawFocusPoint(normalizedX: 0.7, normalizedY: 0.2))
+        #expect(upright.camera == "Camera")
     }
 
     @Test(arguments: [

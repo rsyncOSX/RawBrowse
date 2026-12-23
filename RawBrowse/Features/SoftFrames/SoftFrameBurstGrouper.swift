@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
-import ImageIO
 import PhotoAIContracts
+
 // Scoped import: PhotoAnalysisKit also declares a `VisionFeaturePrintBackend` type.
 import class PhotoAnalysisKit.VisionRequestGate
 import RawCullCore
@@ -89,9 +89,8 @@ nonisolated struct VisionBurstFinder: SoftFrameBurstFinding {
     }
 
     func focusPoint(for url: URL) async -> CGPoint? {
-        guard let point = await BrowserImageLoader.shared.metadata(for: url)?.focusPoint else { return nil }
-        // The camera records it in sensor coordinates; the measured image is upright.
-        return await Self.upright(CGPoint(x: point.normalizedX, y: point.normalizedY), of: url)
+        await BrowserImageLoader.shared.metadata(for: url)?.focusPoint
+            .map { CGPoint(x: $0.normalizedX, y: $0.normalizedY) }
     }
 
     private func read(_ file: SoftFrameFile) async throws -> Read {
@@ -140,32 +139,5 @@ nonisolated struct VisionBurstFinder: SoftFrameBurstFinding {
             pixelWidth: metadata.pixelWidth,
             pixelHeight: metadata.pixelHeight,
         )
-    }
-
-    /// Maps a sensor point to the upright image for EXIF orientations 1–8, as RawCull does.
-    static func oriented(_ point: CGPoint, orientation: UInt32) -> CGPoint {
-        let x = point.x, y = point.y
-        return switch orientation {
-        case 2: CGPoint(x: 1 - x, y: y)
-        case 3: CGPoint(x: 1 - x, y: 1 - y)
-        case 4: CGPoint(x: x, y: 1 - y)
-        case 5: CGPoint(x: y, y: x)
-        case 6: CGPoint(x: 1 - y, y: x)
-        case 7: CGPoint(x: 1 - y, y: 1 - x)
-        case 8: CGPoint(x: y, y: 1 - x)
-        default: point
-        }
-    }
-
-    @concurrent private static func upright(_ point: CGPoint, of url: URL) async -> CGPoint {
-        let access = await CatalogAccess.shared.lease(for: url)
-        defer { withExtendedLifetime(access) {} }
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
-        else { return point }
-        let tiff = properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any]
-        let orientation = (properties[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value
-            ?? (tiff?[kCGImagePropertyTIFFOrientation] as? NSNumber)?.uint32Value ?? 1
-        return oriented(point, orientation: orientation)
     }
 }
