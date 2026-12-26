@@ -15,6 +15,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## Contents
 
+- [What's new in 1.3.4](#whats-new-in-134)
 - [What's new in 1.3.3](#whats-new-in-133)
 - [What's new in 1.3.2](#whats-new-in-132)
 - [What's new in 1.3.0](#whats-new-in-130)
@@ -34,6 +35,11 @@ RawBrowse never changes your original photos and never uploads them.
 - [Documentation](#documentation)
 - [Swift package dependencies](#swift-package-dependencies)
 - [Project layout](#project-layout)
+
+## What's new in 1.3.4
+
+- **The photo stays put when editing RAW**: the RAW 9 panel now floats over the photo instead of taking width from it, so the photo no longer moves sideways when the panel appears. The panel also stays up while the next RAW photo loads.
+- **The selected photo stays centred in the thumbnail row**: in zoom, this now includes the first and last photos, and the row re-centres after you resize the window or change the sort order.
 
 ## What's new in 1.3.3
 
