@@ -10,6 +10,8 @@ final class ZoomModel {
     let presentation = ZoomPresentationState()
     private(set) var file: BrowserFileItem?
     private(set) var raw9SupportedURL: URL?
+    /// True while moving from a RAW 9 photo to one not yet checked, so the panel stays up.
+    private(set) var isAwaitingRAW9Support = false
     var useDevelopedRAW = false
     /// Shows the RAW 9 defaults instead of the user's adjustments, keeping crop and straightening.
     private(set) var showsUneditedRAW = false
@@ -124,6 +126,8 @@ final class ZoomModel {
         }
         showsUneditedRAW = false
         file = selectedFile
+        isAwaitingRAW9Support = useDevelopedRAW && !SupportedFileType.isRenderedImage(selectedFile.url)
+            && (isAwaitingRAW9Support || raw9SupportedURL != nil)
         raw9SupportedURL = nil
 
         zoomTask?.cancel()
@@ -166,6 +170,7 @@ final class ZoomModel {
                 if renderOperationID == operationID {
                     isOpeningZoom = false
                     isApplyingRAW9 = false
+                    isAwaitingRAW9Support = false
                     if !Task.isCancelled, raw9SupportedURL == selectedFile.url,
                        let renderedAdjustments,
                        renderedDimension != rawPreviewMaximumDimension
@@ -246,6 +251,7 @@ final class ZoomModel {
         try Task.checkCancellation()
         // Publish only after restoration, so RAW controls use the selected file's state.
         raw9SupportedURL = supported ? url : nil
+        isAwaitingRAW9Support = false
         return supported
     }
 
@@ -319,6 +325,7 @@ final class ZoomModel {
         raw9.close()
         file = nil
         raw9SupportedURL = nil
+        isAwaitingRAW9Support = false
         zoomTask?.cancel()
         zoomTask = nil
         isOpeningZoom = false

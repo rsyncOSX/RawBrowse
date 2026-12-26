@@ -342,6 +342,40 @@ struct FullSizeJPGDiskCacheTests {
     }
 
     @Test(.timeLimit(.minutes(1))) @MainActor
+    func `RAW 9 panel stays up while the next photo is checked`() async throws {
+        let root = try makeTestRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = root.appendingPathComponent("first.arw")
+        let second = root.appendingPathComponent("second.arw")
+        try Data([1]).write(to: first)
+        try Data([1]).write(to: second)
+        let image = try makeTestImage(width: 20, height: 10)
+        let zoom = ZoomModel(settings: SettingsModel(initialValues: BrowserSettings()),
+                             raw9: RAW9EditingSession(load: { _ in nil }),
+                             supportsRAW9: { _ in true },
+                             renderRAWPreview: { _, _, _, _ in (image, false) })
+        defer { zoom.closeZoom() }
+        zoom.useDevelopedRAW = true
+        zoom.openZoom(for: BrowserFileItem(url: first))
+        // Nothing is known about RAW 9 support before the first photo is checked.
+        #expect(!zoom.isAwaitingRAW9Support)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while zoom.isApplyingRAW9, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(zoom.raw9SupportedURL == first)
+
+        zoom.openZoom(for: BrowserFileItem(url: second), preserveViewport: true)
+        #expect(zoom.isAwaitingRAW9Support)
+        let nextDeadline = ContinuousClock.now + .seconds(5)
+        while zoom.isApplyingRAW9, ContinuousClock.now < nextDeadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(zoom.raw9SupportedURL == second)
+        #expect(!zoom.isAwaitingRAW9Support)
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor
     func `RAW restoration and resize keep the initial load alive`() async throws {
         let root = try makeTestRoot()
         defer { try? FileManager.default.removeItem(at: root) }

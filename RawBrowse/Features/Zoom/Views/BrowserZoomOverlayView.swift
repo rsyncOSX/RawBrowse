@@ -280,6 +280,8 @@ struct BrowserZoomOverlayView: View {
                 .padding(.horizontal, 18)
                 .padding(.bottom, 18)
             }
+            // Keeps the navigation and zoom buttons clear of the floating RAW 9 panel.
+            .modifier(TrailingClearance { showsRAWPanel ? rawPanelWidth : 0 })
             // Keep the JPG/RAW change handler and export/crop presentations mounted in preview mode.
             .opacity(isImageOnlyPreview ? 0 : 1)
             .allowsHitTesting(!isImageOnlyPreview)
@@ -290,14 +292,16 @@ struct BrowserZoomOverlayView: View {
                 .opacity(0)
                 .frame(width: 0, height: 0)
         }
-        .safeAreaInset(edge: .trailing, spacing: 0) {
+        // An overlay, so showing or hiding the panel never moves or resizes the photo.
+        .overlay(alignment: .trailing) {
             ObservationScope {
-                if zoom.useDevelopedRAW, supportsRAW9 {
+                if showsRAWPanel {
                     rawAdjustmentPanel
-                        .frame(width: isImageOnlyPreview ? 0 : (isRAWPanelCollapsed ? 60 : 220))
+                        .frame(width: rawPanelWidth)
                         .clipped()
                         .opacity(isImageOnlyPreview ? 0 : 1)
-                        .allowsHitTesting(!isImageOnlyPreview)
+                        // Inert while the next photo's RAW 9 support is being checked.
+                        .allowsHitTesting(!isImageOnlyPreview && supportsRAW9)
                         .accessibilityHidden(isImageOnlyPreview)
                 }
             }
@@ -470,6 +474,14 @@ struct BrowserZoomOverlayView: View {
         if !editing {
             scheduleRAWAdjustmentRefresh()
         }
+    }
+
+    private var showsRAWPanel: Bool {
+        zoom.useDevelopedRAW && (supportsRAW9 || zoom.isAwaitingRAW9Support)
+    }
+
+    private var rawPanelWidth: CGFloat {
+        isImageOnlyPreview ? 0 : (isRAWPanelCollapsed ? 60 : 220)
     }
 
     private var rawAdjustmentPanel: some View {
@@ -1036,5 +1048,14 @@ struct BrowserZoomOverlayView: View {
             keyCode: event.keyCode,
             navigationAxis: zoomPresentation.zoomOverlayNavigationAxis,
         ))
+    }
+}
+
+/// Reads the width in its own body, so a change does not rebuild the padded content.
+private struct TrailingClearance: ViewModifier {
+    let width: () -> CGFloat
+
+    func body(content: Content) -> some View {
+        content.padding(.trailing, width())
     }
 }
