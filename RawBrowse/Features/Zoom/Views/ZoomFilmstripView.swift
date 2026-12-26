@@ -10,35 +10,47 @@ struct ZoomFilmstripView: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal) {
-                    LazyHStack(spacing: 6) {
-                        // Cells read the selection themselves, so moving to the
-                        // next image does not rebuild the whole row.
-                        ForEach(selection.displayedFiles) { file in
-                            ZoomFilmstripCell(file: file)
-                        }
-                    }
-                    .padding(.horizontal, 12)
-                }
-                .scrollIndicators(.hidden)
-                .frame(height: ZoomFilmstripCell.size + 4)
-                .background {
-                    ObservationScope {
-                        Color.clear
-                            .onAppear { proxy.scrollTo(selection.selectedFileID, anchor: .center) }
-                            .onChange(of: selection.selectedFileID) { _, id in
-                                withAnimation(.snappy) { proxy.scrollTo(id, anchor: .center) }
+            GeometryReader { geometry in
+                // Half a row of space at each end lets the first and last
+                // images reach the middle too.
+                let endSpace = max(0, (geometry.size.width - ZoomFilmstripCell.size) / 2)
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 6) {
+                            // Cells read the selection themselves, so moving to the
+                            // next image does not rebuild the whole row.
+                            ForEach(selection.displayedFiles) { file in
+                                ZoomFilmstripCell(file: file)
                             }
+                        }
+                        .padding(.horizontal, endSpace)
+                    }
+                    .scrollIndicators(.hidden)
+                    .background {
+                        ObservationScope {
+                            Color.clear
+                                .onAppear { center(proxy) }
+                                .onChange(of: selection.selectedFileID) {
+                                    withAnimation(.snappy) { center(proxy) }
+                                }
+                                // Resizing or re-sorting moves the image without a new selection.
+                                .onChange(of: endSpace) { center(proxy) }
+                                .onChange(of: selection.displayedFiles) { center(proxy) }
+                        }
                     }
                 }
             }
+            .frame(height: ZoomFilmstripCell.size + 4)
             ObservationScope { caption }
             ObservationScope { evidence }
         }
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
         .background(.black)
+    }
+
+    private func center(_ proxy: ScrollViewProxy) {
+        proxy.scrollTo(selection.selectedFileID, anchor: .center)
     }
 
     /// What the soft-frame check says about the image on screen.
