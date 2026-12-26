@@ -50,7 +50,9 @@ struct ZoomFilmstripView: View {
     }
 
     private func center(_ proxy: ScrollViewProxy) {
-        proxy.scrollTo(selection.selectedFileID, anchor: .center)
+        // Unwrapped: an optional ID matches no thumbnail, and the row stays put.
+        guard let id = selection.selectedFileID else { return }
+        proxy.scrollTo(id, anchor: .center)
     }
 
     /// What the soft-frame check says about the image on screen.
