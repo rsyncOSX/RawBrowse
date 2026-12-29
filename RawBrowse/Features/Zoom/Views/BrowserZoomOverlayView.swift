@@ -74,6 +74,7 @@ struct BrowserZoomOverlayView: View {
     @State private var lastMetadataOffset: CGSize = .zero
     @FocusState private var isFocused: Bool
 
+    @State private var idleControls = IdleControls()
     @State private var keyboardScope = ReviewKeyboardScope()
     @State private var keyMonitor: Any?
     @State private var pendingInitialZoomMode: BrowserZoomInitialMode?
@@ -233,28 +234,14 @@ struct BrowserZoomOverlayView: View {
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
 
-                        HStack(spacing: 12) {
-                            Button {
-                                viewModel.navigateSelection(by: -1)
-                            } label: {
-                                Image(systemName: "chevron.left.circle")
-                            }
-                            .help("Previous image")
-
-                            Button {
-                                viewModel.navigateSelection(by: 1)
-                            } label: {
-                                Image(systemName: "chevron.right.circle")
-                            }
-                            .help("Next image")
-
-                            Button {
-                                close()
-                            } label: {
-                                Image(systemName: "xmark.circle")
-                            }
-                            .help("Close")
+                        Button {
+                            close()
+                        } label: {
+                            Image(systemName: "xmark.circle")
                         }
+                        .help("Close (Space or Esc)")
+                        .accessibilityLabel("Close")
+                        .opacity(idleControls.isIdle ? 0 : 1)
                         .font(.title2)
                         .buttonStyle(.plain)
                         .frame(maxWidth: .infinity, alignment: .topTrailing)
@@ -271,9 +258,10 @@ struct BrowserZoomOverlayView: View {
                             .padding(8)
                             .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 8))
                     }
-                    centeredControlRow(height: 66) {
+                    centeredControlRow(height: 52) {
                         ObservationScope { zoomControlRow }
                     }
+                    .opacity(idleControls.isIdle && !isPickingWhiteBalance ? 0 : 1)
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity, alignment: .center)
@@ -347,18 +335,24 @@ struct BrowserZoomOverlayView: View {
             dismiss()
             return .handled
         }
-        .onKeyPress(characters: CharacterSet(charactersIn: "+-jJrRsSaAeEpPvVxX\\")) { press in
+        .onKeyPress(characters: CharacterSet(charactersIn: "+-0 ?jJrRsSaAeEhHcCvV\\")) { press in
             handleKeyAction(ZoomOverlayKeyAction.resolve(
                 characters: press.characters,
                 keyCode: 0,
                 navigationAxis: zoomPresentation.zoomOverlayNavigationAxis,
             ))
         }
+        .onContinuousHover { phase in
+            if case .active = phase {
+                idleControls.pointerMoved()
+            }
+        }
         .background(ReviewKeyboardScopeReader(scope: keyboardScope))
         .onAppear {
             pendingInitialZoomMode = zoomPresentation.zoomLaunchContext.initialZoomMode
             updateRAWPreviewViewport()
             installKeyMonitor()
+            idleControls.pointerMoved()
         }
         .onDisappear {
             adjustmentRefreshTask?.cancel()
@@ -366,6 +360,7 @@ struct BrowserZoomOverlayView: View {
             isEditingRAWAdjustment = false
             whiteBalanceTask?.cancel()
             removeKeyMonitor()
+            idleControls.stop()
             NSCursor.arrow.set()
             subjectOutline = nil
             isLoadingSubjectOutline = false
@@ -376,6 +371,11 @@ struct BrowserZoomOverlayView: View {
             ObservationScope {
                 Color.clear
                     .onChange(of: zoomPresentation.zoomScale) { updateRAWPreviewViewport() }
+                    .onChange(of: zoomPresentation.menuRequest) { _, request in
+                        if let request {
+                            _ = handleKeyAction(request.action)
+                        }
+                    }
                     .task(id: selection.selectedFile?.url) {
                         adjustmentRefreshTask?.cancel()
                         isRAWAdjustmentRefreshPending = false
@@ -636,9 +636,8 @@ struct BrowserZoomOverlayView: View {
 
     private var zoomControlRow: some View {
         @Bindable var zoom = zoom
-        @Bindable var zoomPresentation = zoomPresentation
 
-        return HStack(spacing: 12) {
+        return HStack(spacing: 10) {
             Picker("Image source", selection: $zoom.useDevelopedRAW) {
                 Text("JPG").tag(false)
                 Text(raw9SupportedURL != nil && raw9SupportedURL == selection.selectedFile?.url ? "RAW 9" : "RAW").tag(true)
@@ -654,80 +653,63 @@ struct BrowserZoomOverlayView: View {
                 isSamplingWhiteBalance = false
                 viewModel.openZoom()
             }
-            Toggle(isOn: Binding(get: { zoom.showsUneditedRAW }, set: { zoom.setShowsUneditedRAW($0) })) {
-                ZoomControlBadge(width: 62) {
-                    HStack(spacing: 6) {
-                        Image(systemName: zoom.showsUneditedRAW ? "eye.slash" : "eye")
-                            .foregroundStyle(zoom.showsUneditedRAW ? .yellow : .primary)
-                        Text("\\")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                    }
-                }
-            }
-            .toggleStyle(.button)
-            .disabled(!zoom.canCompareUneditedRAW || !hasRAWEdits)
-            .accessibilityLabel("Show unedited")
-            .help(zoom.canCompareUneditedRAW
-                ? "\\: switch between your RAW 9 adjustments and the unedited RAW 9 image"
-                : "Edited/Unedited compare needs a RAW 9 photo")
             Button { decreaseZoom() } label: {
-                ZoomControlBadge {
-                    Image(systemName: "minus.magnifyingglass")
-                }
+                Image(systemName: "minus.magnifyingglass")
+                    .frame(width: 28, height: 28)
+                    .contentShape(.rect)
             }
-            Button { withAnimation(.spring()) { resetToFit() } } label: {
-                ZoomControlBadge {
-                    Image(systemName: "1.magnifyingglass")
-                }
+            .help("Zoom out (−)")
+            .accessibilityLabel("Zoom Out")
+            Button { fit() } label: {
+                Text("Fit")
+                    .font(.callout.weight(.semibold))
+                    .frame(width: 34, height: 28)
+                    .contentShape(.rect)
             }
+            .help("Fit the photo (0)")
             Button { increaseZoom() } label: {
-                ZoomControlBadge {
-                    Image(systemName: "plus.magnifyingglass")
-                }
+                Image(systemName: "plus.magnifyingglass")
+                    .frame(width: 28, height: 28)
+                    .contentShape(.rect)
             }
-            Toggle(isOn: $zoomPresentation.isZoomFocusPointVisible) {
-                ZoomControlBadge(width: 62) {
-                    HStack(spacing: 6) {
-                        Image(systemName: zoomPresentation.isZoomFocusPointVisible ? "dot.circle.viewfinder" : "dot.viewfinder")
-                            .foregroundStyle(zoomPresentation.isZoomFocusPointVisible ? .yellow : .primary)
-                            .symbolEffect(.bounce, value: zoomPresentation.isZoomFocusPointVisible)
+            .help("Zoom in (+)")
+            .accessibilityLabel("Zoom In")
+            overlayMenu
+        }
+        .font(.system(size: 16, weight: .semibold))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .background(ZoomBadgeStyle.fill, in: Capsule())
+        .environment(\.colorScheme, .dark)
+        .onHover { idleControls.isPointerOverControls = $0 }
+    }
 
-                        Text("A")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                    }
-                }
+    /// What can be drawn over the photo. Each entry also has a key.
+    private var overlayMenu: some View {
+        @Bindable var zoomPresentation = zoomPresentation
+
+        return Menu {
+            Toggle("Info and Histogram  (E)", isOn: $zoomPresentation.isZoomMetadataVisible)
+            Toggle("Focus Point  (A)", isOn: $zoomPresentation.isZoomFocusPointVisible)
+                .disabled(zoom.zoomExifInfo?.focusPoint == nil)
+            Toggle(subjectOutlineCandidate == nil ? "Subject Outline  (run Find Sharpest first)" : "Subject Outline  (S)",
+                   isOn: $showSubjectOutline)
+                .disabled(subjectOutlineCandidate == nil)
+            Toggle("Unedited RAW  (\\)", isOn: Binding(get: { zoom.showsUneditedRAW }, set: { zoom.setShowsUneditedRAW($0) }))
+                .disabled(!zoom.canCompareUneditedRAW || !hasRAWEdits)
+        } label: {
+            // The unedited view looks like an edit that failed, so it is named.
+            Label(zoom.showsUneditedRAW ? "Unedited" : "Overlays",
+                  systemImage: zoom.showsUneditedRAW ? "eye.slash" : "eye")
+        }
+        .menuStyle(.button)
+        .labelStyle(OverlayMenuLabelStyle(showsTitle: zoom.showsUneditedRAW))
+        .fixedSize()
+        .help("Show info, focus point, subject outline or the unedited RAW")
+        .overlay(alignment: .topTrailing) {
+            if isLoadingSubjectOutline {
+                ProgressView().controlSize(.mini)
             }
-            .toggleStyle(.button)
-            .disabled(zoom.zoomExifInfo?.focusPoint == nil)
-            .accessibilityLabel("Focus Point")
-            .help(zoom.zoomExifInfo?.focusPoint == nil ? "No focus point found in EXIF data" : "Show focus point")
-
-            Toggle(isOn: $showSubjectOutline) {
-                ZoomControlBadge(width: 62) {
-                    HStack(spacing: 6) {
-                        if isLoadingSubjectOutline {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Image(systemName: showSubjectOutline ? "person.crop.circle.fill" : "person.crop.circle")
-                                .foregroundStyle(showSubjectOutline ? .orange : .primary)
-                        }
-
-                        Text("S")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                    }
-                }
-            }
-            .toggleStyle(.button)
-            .disabled(subjectOutlineCandidate == nil)
-            .accessibilityLabel("Subject Outline")
-            .help(subjectOutlineCandidate == nil ? "Run Deep Review for this image first" : "Show Deep Review subject outline (S)")
         }
     }
 
@@ -845,6 +827,10 @@ struct BrowserZoomOverlayView: View {
         lastScale = 2.0
     }
 
+    private func fit() {
+        withAnimation(.spring()) { resetToFit() }
+    }
+
     private func resetToFit() {
         zoomPresentation.zoomScale = 1.0
         lastScale = 1.0
@@ -945,8 +931,20 @@ struct BrowserZoomOverlayView: View {
             zoomPresentation.isZoomMetadataVisible.toggle()
             return .handled
 
-        case .togglePreview:
-            zoomPresentation.isImageOnlyPreview.toggle()
+        case .toggleControls:
+            viewModel.togglePreview()
+            return .handled
+
+        case .fit:
+            fit()
+            return .handled
+
+        case .toggleCloseUps:
+            viewModel.toggleCloseUps()
+            return .handled
+
+        case .showShortcuts:
+            viewModel.browserPresentation.isShortcutSheetPresented = true
             return .handled
 
         case .toggleFocusPoints:
@@ -1048,6 +1046,19 @@ struct BrowserZoomOverlayView: View {
             keyCode: event.keyCode,
             navigationAxis: zoomPresentation.zoomOverlayNavigationAxis,
         ))
+    }
+}
+
+private struct OverlayMenuLabelStyle: LabelStyle {
+    let showsTitle: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            if showsTitle {
+                configuration.title.foregroundStyle(.yellow)
+            }
+        }
     }
 }
 

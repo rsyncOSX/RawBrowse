@@ -352,7 +352,7 @@ final class FileBrowserViewModel {
     }
 
     /// Opens the selected photo without controls or filmstrip. In an open Zoom
-    /// it switches that view on and off, like P.
+    /// it switches that view on and off, like H.
     func togglePreview() {
         guard selection.selectedFile != nil else { return }
         if zoom.presentation.zoomOverlayVisible {
@@ -361,6 +361,11 @@ final class FileBrowserViewModel {
             zoom.presentation.isImageOnlyPreview = true
             openZoom()
         }
+    }
+
+    func toggleCloseUps() {
+        guard browserPresentation.isCloseUpsPresented || !selection.selectedFiles.isEmpty else { return }
+        browserPresentation.isCloseUpsPresented.toggle()
     }
 
     func navigateSelection(by delta: Int) {

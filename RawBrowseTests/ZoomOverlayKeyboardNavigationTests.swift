@@ -37,26 +37,35 @@ struct ZoomOverlayKeyboardNavigationTests {
         #expect(ZoomModel.uneditedAdjustments(from: edited) == expected)
     }
 
-    @Test(arguments: ["p", "P"])
-    func `P toggles the image-only preview`(characters: String) {
-        let action = ZoomOverlayKeyAction.resolve(
-            characters: characters,
-            keyCode: 0,
-            navigationAxis: .horizontal,
-        )
-
-        #expect(action == .togglePreview)
+    @Test(arguments: ["h", "H"])
+    func `H shows and hides the controls`(characters: String) {
+        #expect(ZoomOverlayKeyAction.resolve(
+            characters: characters, keyCode: 0, navigationAxis: .horizontal,
+        ) == .toggleControls)
     }
 
-    @Test(arguments: ["x", "X"])
-    func `X closes the zoom overlay`(characters: String) {
-        let action = ZoomOverlayKeyAction.resolve(
-            characters: characters,
-            keyCode: 0,
-            navigationAxis: .horizontal,
-        )
+    @Test
+    func `Space closes the zoom overlay`() {
+        #expect(ZoomOverlayKeyAction.resolve(
+            characters: " ", keyCode: 49, navigationAxis: .horizontal,
+        ) == .escape)
+    }
 
-        #expect(action == .escape)
+    @Test
+    func `Zero fits, C shows close-ups and a question mark shows the shortcuts`() {
+        let resolve = { (characters: String) in
+            ZoomOverlayKeyAction.resolve(characters: characters, keyCode: 0, navigationAxis: .horizontal)
+        }
+        #expect(resolve("0") == .fit)
+        #expect(resolve("c") == .toggleCloseUps)
+        #expect(resolve("?") == .showShortcuts)
+    }
+
+    @Test(arguments: ["p", "P", "x", "X", "n", "N"])
+    func `Removed keys do nothing`(characters: String) {
+        #expect(ZoomOverlayKeyAction.resolve(
+            characters: characters, keyCode: 0, navigationAxis: .horizontal,
+        ) == nil)
     }
 
     @Test(arguments: ["s", "S"])

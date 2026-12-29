@@ -15,6 +15,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## Contents
 
+- [What's new in 1.3.5](#whats-new-in-135)
 - [What's new in 1.3.4](#whats-new-in-134)
 - [What's new in 1.3.3](#whats-new-in-133)
 - [What's new in 1.3.2](#whats-new-in-132)
@@ -35,6 +36,14 @@ RawBrowse never changes your original photos and never uploads them.
 - [Documentation](#documentation)
 - [Swift package dependencies](#swift-package-dependencies)
 - [Project layout](#project-layout)
+
+## What's new in 1.3.5
+
+- **Every key on one sheet**: press `?` or ⌘/ to see all shortcuts.
+- **View menu**: sorting, filtering and everything zoom can show are now in the menu bar.
+- **One meaning per key**: H shows or hides the zoom controls (it was P), Space opens and closes a photo, 0 fits it, and C shows Close-ups. N, P and X no longer do anything.
+- **Quieter zoom view**: one small row of controls that fades when the pointer rests. Info, focus point, subject outline and unedited RAW are under its **Overlays** menu. The arrow buttons are gone.
+- **Quieter window**: the CLIP index and Soft Frames share the **Checks** button, the Preview button is gone, and the bar below the grid appears only when it has something to show.
 
 ## What's new in 1.3.4
 
@@ -159,7 +168,7 @@ This is why RawBrowse asks once for your home folder and for each disk, instead 
 ## Browsing and viewing
 
 - **Grid**: thumbnails for every supported file in the selected folder. Select with click, ⌘-click and ⇧-click, or the arrow keys. Click outside the thumbnails to clear the selection.
-- **Zoom**: double-click a photo to open it with the zoom controls, or press Return or click **Preview** in the toolbar to show only the photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A). A row of small thumbnails at the bottom marks the photo on screen and shows its name and position; scroll it and click a thumbnail to jump to that photo. Press P to hide everything but the photo, or to bring the controls back.
+- **Zoom**: double-click a photo to open it with the zoom controls, or press Space or Return to show only the photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A), also from the **Overlays** menu below the photo. A row of small thumbnails at the bottom marks the photo on screen and shows its name and position; scroll it and click a thumbnail to jump to that photo. Press H to hide everything but the photo, or to bring the controls back. The controls fade when the pointer rests; move it to bring them back.
 - **Clipping warnings**: markers in the histogram's top corners light up when shadows (blue, left) or highlights (red, right) are clipped, and show the share of clipped pixels. A highlight counts as clipped when any color channel is at full white; a shadow when all channels are black. Clipping below 0.05 % of the image, such as a catchlight, is ignored.
 - **Metadata**: camera, lens, exposure, ISO, dimensions and focus point.
 - **Ratings**: star ratings and rejects written by other editors are shown read-only, from `IMG.xmp` or `IMG.ARW.xmp` sidecars and from XMP embedded in JPEG, HEIC, TIFF and DNG. They show in zoom and on the thumbnails, and update when another editor changes a sidecar. RawBrowse never writes XMP.
@@ -242,7 +251,7 @@ To compare frames yourself, double-click one to open zoom, press S to show the s
 
 ### Soft frames
 
-Open a folder and click **Soft Frames** in the toolbar, then **Check for Soft Frames** (also in the **AI** menu). It needs the SAM 3 model and never changes ratings or files.
+Open a folder and click **Checks** in the toolbar, then **Check for Soft Frames** (also in the **AI** menu). It needs the SAM 3 model and never changes ratings or files.
 
 1. Every photo in the folder is checked, one at a time: SAM 3 finds the animal and its head in the camera's full-size preview. The first run takes a few seconds per photo. **Cancel** keeps the photos already measured.
 2. Marks appear on the thumbnails as the check goes.
@@ -267,8 +276,10 @@ Results are saved in RawBrowse's cache, so a checked folder shows its marks agai
 | Anywhere | ⇧⌘F | Find similar images |
 | Anywhere | ⇧⌘S | Find sharpest frame in the selection |
 | Sidebar | ↑ ↓ / ← → | Move between folders / collapse and expand |
-| Grid | Arrow keys, N, P | Change selection |
-| Grid | Return | Show only the photo (P shows the zoom controls) |
+| Grid | Arrow keys | Change selection |
+| Grid | Space, Return | Show only the photo (H shows the zoom controls) |
+| Grid, Zoom | C | Show or hide Close-ups |
+| Grid, Zoom, Compare | ? or ⌘/ | All shortcuts |
 | Grid, Zoom | ⌘K | Compare two to four selected photos |
 | Grid, Zoom | V | Next possibly soft frame |
 | Zoom | ⌘-click / ⇧-click thumbnail | Select more photos to compare |
@@ -279,13 +290,14 @@ Results are saved in RawBrowse's cache, so a checked folder shows its marks agai
 | Compare | Esc | Close the comparison |
 | Grid, Zoom | ⌘C | Copy originals for pasting in Finder |
 | Zoom | Arrow keys | Next / previous photo |
-| Zoom | P | Image-only view (zoom and pan stay active) |
+| Zoom | H | Image-only view (zoom and pan stay active) |
+| Zoom | 0 | Fit |
 | Zoom | E | Histogram and EXIF |
 | Zoom | A | Autofocus point |
 | Zoom | S | Subject outline from Find Sharpest |
 | Zoom (RAW 9) | `\` | Edited / unedited |
 | Zoom | + / − | Zoom in / out |
-| Zoom | Esc | Close zoom |
+| Zoom | Space, Esc | Close zoom |
 
 ## Where RawBrowse stores data
 

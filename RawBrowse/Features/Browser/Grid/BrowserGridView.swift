@@ -113,44 +113,46 @@ struct BrowserGridView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             ObservationScope {
-                HStack(spacing: 12) {
-                    if viewModel.hiddenFileCount > 0 {
-                        Text("\(selection.displayedFiles.count) of \(contents.files.count) images")
-                        Button("Show All") { arrangement.showAll() }
-                            .help("Clear the rating filter")
-                    } else {
-                        Text("\(selection.displayedFiles.count) images")
-                    }
-                    if metadata.isLoading, arrangement.needsMetadata {
-                        ProgressView().controlSize(.mini)
-                            .help("Reading capture times and ratings")
-                    }
-                    if !selection.selectedFileIDs.isEmpty {
-                        Divider().frame(height: 14)
-                        Text("\(selection.selectedFileIDs.count) selected")
-                    }
-                    Spacer()
-                    if !softFrames.marks.isEmpty, !clip.isShowingSemanticResults {
-                        SoftFrameHighlightMenu()
-                    }
-                    if clip.isShowingSemanticResults {
-                        Button("Back to Folder", systemImage: "arrow.uturn.backward") {
-                            clip.clearSemanticSearchResults()
+                if showsStatusBar {
+                    HStack(spacing: 12) {
+                        if viewModel.hiddenFileCount > 0 {
+                            Text("\(selection.displayedFiles.count) of \(contents.files.count) images")
+                            Button("Show All") { arrangement.showAll() }
+                                .help("Clear the rating filter")
+                        } else {
+                            Text("\(selection.displayedFiles.count) images")
                         }
+                        if metadata.isLoading, arrangement.needsMetadata {
+                            ProgressView().controlSize(.mini)
+                                .help("Reading capture times and ratings")
+                        }
+                        if !selection.selectedFileIDs.isEmpty {
+                            Divider().frame(height: 14)
+                            Text("\(selection.selectedFileIDs.count) selected")
+                        }
+                        Spacer()
+                        if !softFrames.marks.isEmpty, !clip.isShowingSemanticResults {
+                            SoftFrameHighlightMenu()
+                        }
+                        if clip.isShowingSemanticResults {
+                            Button("Back to Folder", systemImage: "arrow.uturn.backward") {
+                                clip.clearSemanticSearchResults()
+                            }
+                        }
+                        if hasMultipleSelection {
+                            Button("Compare", systemImage: "rectangle.split.2x1", action: viewModel.compareSelected)
+                                .disabled(!viewModel.canCompare)
+                                .help("Show two to four selected photos side by side (⌘K)")
+                        }
+                        findSharpestControl
                     }
-                    if hasMultipleSelection {
-                        Button("Compare", systemImage: "rectangle.split.2x1", action: viewModel.compareSelected)
-                            .disabled(!viewModel.canCompare)
-                            .help("Show two to four selected photos side by side (⌘K)")
-                    }
-                    findSharpestControl
+                    // Same height with and without buttons, so the grid does not shift.
+                    .frame(minHeight: 24)
+                    .font(.callout)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.bar)
                 }
-                // Same height with and without buttons, so the grid does not shift.
-                .frame(minHeight: 24)
-                .font(.callout)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(.bar)
             }
         }
         .focusable()
@@ -198,16 +200,16 @@ struct BrowserGridView: View {
             viewModel.selectNextPossiblySoft()
             return .handled
         }
-        .onKeyPress(characters: CharacterSet(charactersIn: "nNpP")) { press in
-            switch press.characters {
-            case "n", "N":
-                viewModel.navigateSelection(by: 1)
-
-            case "p", "P":
-                viewModel.navigateSelection(by: -1)
-
-            default:
-                break
+        .onKeyPress(.space) {
+            viewModel.togglePreview()
+            return .handled
+        }
+        .onKeyPress(characters: CharacterSet(charactersIn: "cC?")) { press in
+            guard press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
+            if press.characters == "?" {
+                viewModel.browserPresentation.isShortcutSheetPresented = true
+            } else {
+                viewModel.toggleCloseUps()
             }
             return .handled
         }
@@ -235,6 +237,19 @@ struct BrowserGridView: View {
         // Menu content reads selection and CLIP state; keep those reads
         // out of the grid so they do not rebuild every cell.
         .contextMenu { ObservationScope { contextMenu(for: file) } }
+    }
+
+    /// Without a filter, a multiple selection, marks, search results or a running
+    /// review there is nothing to show; the title already counts the photos.
+    private var showsStatusBar: Bool {
+        let controller = deepReview.deepAIReviewController
+        return viewModel.hiddenFileCount > 0
+            || (metadata.isLoading && arrangement.needsMetadata)
+            || hasMultipleSelection
+            || clip.isShowingSemanticResults
+            || !softFrames.marks.isEmpty
+            || controller.runProgress != nil
+            || (viewModel.isFindSharpestAvailable && controller.failureMessage != nil)
     }
 
     /// Compare and Find Sharpest need at least two photos; until then they are hidden.

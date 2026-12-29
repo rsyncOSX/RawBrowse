@@ -1,37 +1,8 @@
 import SwiftUI
 
-/// Toolbar button for the soft-frame check of the open folder. The popover says what it
-/// will do, runs it, and shows how far it has come.
-struct SoftFramesToolbarButton: View {
-    @Environment(BrowserPresentationState.self) private var presentation
-    @Environment(SoftFrameCheck.self) private var check
-
-    var body: some View {
-        @Bindable var presentation = presentation
-
-        Button {
-            presentation.isSoftFramesPopoverPresented.toggle()
-        } label: {
-            Label {
-                Text("Soft Frames")
-            } icon: {
-                if check.isRunning {
-                    ProgressView()
-                        .controlSize(.small)
-                } else {
-                    Image(systemName: "circle.dotted")
-                }
-            }
-        }
-        .disabled(check.files.isEmpty && !check.isRunning)
-        .help("Check the photos in this folder for soft frames")
-        .popover(isPresented: $presentation.isSoftFramesPopoverPresented, arrowEdge: .bottom) {
-            SoftFramesPopover()
-        }
-    }
-}
-
-private struct SoftFramesPopover: View {
+/// The soft-frame check of the open folder: says what it will do, runs it, and shows how
+/// far it has come. Part of the Checks popover.
+struct SoftFramesSection: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(BrowserPresentationState.self) private var presentation
     @Environment(FileBrowserViewModel.self) private var viewModel
@@ -59,15 +30,13 @@ private struct SoftFramesPopover: View {
                 runButton
             }
         }
-        .padding(16)
-        .frame(width: 320, alignment: .leading)
     }
 
     private var missingModel: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("SAM 3 is needed", systemImage: "exclamationmark.triangle")
             Button("Open Settings…") {
-                presentation.isSoftFramesPopoverPresented = false
+                presentation.isChecksPresented = false
                 presentation.settingsTab = .aiModels
                 openSettings()
             }
@@ -108,7 +77,7 @@ private struct SoftFramesPopover: View {
                 Text(runTitle).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(check.blockedReason() != nil)
+            .disabled(check.files.isEmpty || check.blockedReason() != nil)
             if let reason = check.blockedReason() {
                 detail(reason)
             } else if check.photosToMeasure > 0 {

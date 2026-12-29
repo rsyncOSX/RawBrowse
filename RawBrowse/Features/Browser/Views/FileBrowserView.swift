@@ -97,11 +97,17 @@ struct FileBrowserView: View {
                 transaction.disablesAnimations = true
             }
         }
+        .sheet(isPresented: Binding(
+            get: { presentation.isShortcutSheetPresented },
+            set: { presentation.isShortcutSheetPresented = $0 },
+        )) {
+            KeyboardShortcutsView()
+        }
         .clipAbsorptionConfirmation(origin: .browser)
         .onChange(of: clip.pendingIndexAbsorption?.id) { _, pending in
             // The question is asked in the window, not behind the popover.
             if pending != nil {
-                presentation.isIndexPopoverPresented = false
+                presentation.isChecksPresented = false
             }
         }
         .alert("Saved Folders", isPresented: Binding(
@@ -145,22 +151,14 @@ struct FileBrowserView: View {
         ToolbarItemGroup {
             ArrangementMenu()
             ObservationScope {
-                Button("Preview", systemImage: "arrow.up.left.and.arrow.down.right") {
-                    viewModel.togglePreview()
-                }
-                .disabled(selection.selectedFile == nil)
-                .help("Show only the selected image (Return). Press P for the zoom controls.")
-            }
-            ObservationScope {
                 Button("Close-ups", systemImage: "viewfinder") {
                     presentation.isCloseUpsPresented.toggle()
                 }
                 .disabled(selection.selectedFiles.isEmpty && closeUps.reference == nil && !presentation.isCloseUpsPresented)
-                .help("Inspect manual close-ups, detected faces, and animal landmarks in selected images")
+                .help("Inspect manual close-ups, detected faces, and animal landmarks in selected images (C)")
                 .accessibilityValue(presentation.isCloseUpsPresented ? "Shown" : "Hidden")
             }
-            CLIPIndexToolbarButton()
-            ObservationScope { SoftFramesToolbarButton() }
+            ObservationScope { ChecksToolbarButton() }
             ObservationScope {
                 // Stays while its popover is open, so finishing does not close it.
                 if exports.hasContent || presentation.isExportQueuePresented {

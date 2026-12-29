@@ -1,63 +1,7 @@
 import SwiftUI
 
-/// Toolbar button for the CLIP index of the selected folder. Its icon shows
-/// the state at a glance; the popover holds the details and actions.
-struct CLIPIndexToolbarButton: View {
-    @Environment(BrowserPresentationState.self) private var presentation
-    @Environment(CLIPFeatureModel.self) private var clip
-
-    var body: some View {
-        @Bindable var presentation = presentation
-
-        Button {
-            presentation.isIndexPopoverPresented.toggle()
-        } label: {
-            Label {
-                Text("CLIP Index")
-            } icon: {
-                if clip.isIndexing {
-                    ProgressView(value: clip.indexingFraction)
-                        .progressViewStyle(.circular)
-                        .controlSize(.small)
-                } else {
-                    Image(systemName: "square.stack.3d.up")
-                        .foregroundStyle(iconStyle)
-                }
-            }
-        }
-        .help("CLIP index: \(statusText)")
-        .accessibilityValue(statusText)
-        .popover(isPresented: $presentation.isIndexPopoverPresented, arrowEdge: .bottom) {
-            CLIPIndexPopover()
-        }
-    }
-
-    private var iconStyle: AnyShapeStyle {
-        switch clip.clipIndexStatus {
-        case .needsUpdate: AnyShapeStyle(.orange)
-        case .invalid: AnyShapeStyle(.red)
-        case .valid, .checking: AnyShapeStyle(.primary)
-        case .noFolderSelected, .modelRequired, .notFound: AnyShapeStyle(.secondary)
-        }
-    }
-
-    private var statusText: String {
-        if clip.isIndexing {
-            return String(localized: "Indexing")
-        }
-        return switch clip.clipIndexStatus {
-        case .noFolderSelected: String(localized: "No folder selected")
-        case .modelRequired: String(localized: "Needs a CLIP model")
-        case .checking: String(localized: "Checking")
-        case .notFound: String(localized: "None for this folder")
-        case .valid: String(localized: "Up to date")
-        case .needsUpdate: String(localized: "Needs an update")
-        case .invalid: String(localized: "Can't be used")
-        }
-    }
-}
-
-private struct CLIPIndexPopover: View {
+/// The CLIP index of the selected folder, with its actions. Part of the Checks popover.
+struct CLIPIndexSection: View {
     @Environment(\.openSettings) private var openSettings
     @Environment(BrowserPresentationState.self) private var presentation
     @Environment(FileBrowserViewModel.self) private var viewModel
@@ -77,8 +21,6 @@ private struct CLIPIndexPopover: View {
             }
             settingsButton("Manage Indexes…", tab: .clipIndexes)
         }
-        .padding(16)
-        .frame(width: 300, alignment: .leading)
     }
 
     // MARK: Indexing
@@ -210,7 +152,7 @@ private struct CLIPIndexPopover: View {
 
     private func settingsButton(_ title: LocalizedStringKey, tab: SettingsTab) -> some View {
         Button(title) {
-            presentation.isIndexPopoverPresented = false
+            presentation.isChecksPresented = false
             presentation.settingsTab = tab
             openSettings()
         }

@@ -134,6 +134,8 @@ The app owns one `FileBrowserViewModel` in `@State`. Every scene except About ap
 
 All AI actions run in the main window; there is no separate AI window. `RawBrowseCommands` adds two menus:
 
+- **View**: Sort and Filter, and every Zoom display command. The commands reach the Zoom view through `ZoomPresentationState.request(_:)`; their bare keys are handled by the views and only named in the titles.
+- **Help**: Keyboard Shortcuts (⌘/).
 - **Workspace**: Refresh Folder (⇧⌘R), Preview, Show/Hide Close-ups, Compare Selected (⌘K), Show in Finder (⌥⌘R), Show Exports, Manage Favorites and Folder Access…, and Image Browser (⌘1).
 - **AI**: Search by Description… (⌘F, focuses the toolbar search field), Find Similar Images (⇧⌘F), Find Sharpest (⇧⌘S), the index action the selected folder needs (or Cancel Indexing), Show Index Status and Manage Indexes….
 
@@ -385,7 +387,7 @@ Children load lazily. `loadChildrenIfNeeded(for:)` lists one level with `Browser
 
 Right-clicking a row offers Allow Access…, Add to Favorites or Remove from Favorites.
 
-The sidebar has no footer. The CLIP status of the selected folder is in the toolbar ([12.6](#126-sidebar-badges-and-panels)), and **Settings › Catalogs** forgets all favorites and folder access.
+The sidebar has no footer. The CLIP status of the selected folder is on the toolbar's **Checks** button ([12.6](#126-sidebar-badges-and-panels)), and **Settings › Catalogs** forgets all favorites and folder access.
 
 ## 8. Browsing pipeline: folders, files and thumbnails
 
@@ -485,7 +487,7 @@ Disk caches use `DiskCachePolicy`: it records each file's size, uses the file's 
 
 `BrowserZoomOverlayView` draws the image with pan and zoom, the focus point, the histogram (RawCullCore's `HistogramCalculator` via `BrowserHistogramCalculator`) and the metadata panel. `BrowserHistogramCalculator.clipping(from:)` counts clipped pixels in a sample bounded to the same 512 px: a highlight when any channel is 255, a shadow when all channels are 0. `BrowserHistogramClipping` flags a warning at 0.05 % or more, and `BrowserHistogramView` shows it as a marker in each top corner. XMP ratings and rejects are read only. RawBrowse never writes XMP.
 
-`ZoomFilmstripView` sits below the image (a bottom safe-area inset, so it never covers the photo) and lists `SelectionModel.displayedFiles` as small thumbnails. It uses the grid's thumbnail size and therefore its caches, scrolls to the current file, and opens another through `FileBrowserViewModel.showInZoom(_:)`. Image-only view (P) removes it.
+`ZoomFilmstripView` sits below the image (a bottom safe-area inset, so it never covers the photo) and lists `SelectionModel.displayedFiles` as small thumbnails. It uses the grid's thumbnail size and therefore its caches, scrolls to the current file, and opens another through `FileBrowserViewModel.showInZoom(_:)`. Image-only view (H) removes it.
 
 ## 11. RAW 9 editing and export
 
@@ -629,7 +631,7 @@ Search always uses the index that covers the selected folder, so it searches tha
 | `indexing` spinner | This folder is being indexed. |
 | `hidden` | Nested folder without coverage. |
 
-`CLIPIndexToolbarButton` shows the state in its icon (orange: needs an update, red: can't be used, a ring while indexing). Its popover shows the status of the covering index, says whether it is "in this folder" or "inherited from …", and offers Update, Rebuild or Create. `FileBrowserViewModel.clipIndexAction` decides which action applies, for the popover, the AI menu and `SearchIndexPromptView`, which appears below the toolbar while the search field is in use and the folder has no usable index (`searchIndexPrompt`). Home and disks themselves never offer to be indexed. The question about replacing nested indexes is asked in the main window, so the popover closes first. **Settings › CLIP Indexes** lists every index in the loaded tree (`CLIPIndexList`) and offers the same actions for any of them.
+`ChecksToolbarButton` shows the state in its icon (orange: needs an update, red: can't be used, a ring while indexing). Its popover holds `CLIPIndexSection` and `SoftFramesSection`; the first shows the status of the covering index, says whether it is "in this folder" or "inherited from …", and offers Update, Rebuild or Create. `FileBrowserViewModel.clipIndexAction` decides which action applies, for the popover, the AI menu and `SearchIndexPromptView`, which appears below the toolbar while the search field is in use and the folder has no usable index (`searchIndexPrompt`). Home and disks themselves never offer to be indexed. The question about replacing nested indexes is asked in the main window, so the popover closes first. **Settings › CLIP Indexes** lists every index in the loaded tree (`CLIPIndexList`) and offers the same actions for any of them.
 
 ## 13. SAM 3 Deep Review
 

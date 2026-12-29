@@ -4,6 +4,7 @@ import SwiftUI
 /// each photo is dragged on its own.
 struct CompareView: View {
     @Environment(CompareModel.self) private var compare
+    @Environment(BrowserPresentationState.self) private var presentation
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -31,14 +32,15 @@ struct CompareView: View {
             compare.close()
             return .handled
         }
-        .onKeyPress(characters: CharacterSet(charactersIn: "+-0xXjJrR")) { press in
+        .onKeyPress(characters: CharacterSet(charactersIn: "+-0jJrR?")) { press in
             switch press.characters {
             case "+": zoom(by: 1.5)
             case "-": zoom(by: 1 / 1.5)
             case "0": withAnimation(.snappy) { compare.fit() }
             case "j", "J": compare.setShowsRAW(false)
             case "r", "R": compare.setShowsRAW(true)
-            default: compare.close()
+            case "?": presentation.isShortcutSheetPresented = true
+            default: return .ignored
             }
             return .handled
         }
@@ -71,8 +73,10 @@ struct CompareView: View {
             Button("Zoom Out", systemImage: "minus.magnifyingglass") { zoom(by: 1 / 1.5) }
                 .disabled(compare.scale <= 1)
                 .help("Zoom out (−)")
-            Button("Fit", systemImage: "1.magnifyingglass") { withAnimation(.snappy) { compare.fit() } }
-                .help("Fit all photos and center them again (0)")
+            Button { withAnimation(.snappy) { compare.fit() } } label: {
+                Text("Fit").font(.callout)
+            }
+            .help("Fit all photos and center them again (0)")
             Button("Zoom In", systemImage: "plus.magnifyingglass") { zoom(by: 1.5) }
                 .disabled(compare.scale >= CompareModel.maximumScale)
                 .help("Zoom in (+)")
