@@ -335,6 +335,7 @@ final class ZoomModel {
         comparisonRenders.removeAll()
         presentation.zoomOverlayVisible = false
         presentation.isImageOnlyPreview = false
+        presentation.isFullScreen = false
         zoomImage = nil
         displayedRAWIsReduced = nil
         displayedRAWRenderSeconds = nil

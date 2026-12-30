@@ -52,6 +52,13 @@ struct ZoomOverlayKeyboardNavigationTests {
     }
 
     @Test
+    func `Return switches full screen`() {
+        #expect(ZoomOverlayKeyAction.resolve(
+            characters: "\r", keyCode: 36, navigationAxis: .horizontal,
+        ) == .toggleFullScreen)
+    }
+
+    @Test
     func `Zero fits, C shows close-ups and a question mark shows the shortcuts`() {
         let resolve = { (characters: String) in
             ZoomOverlayKeyAction.resolve(characters: characters, keyCode: 0, navigationAxis: .horizontal)

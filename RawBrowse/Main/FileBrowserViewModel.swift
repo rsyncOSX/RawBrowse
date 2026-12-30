@@ -363,6 +363,20 @@ final class FileBrowserViewModel {
         }
     }
 
+    /// Shows only the selected photo, on the whole screen. Again closes it, like Escape.
+    func toggleFullScreenPhoto() {
+        guard selection.selectedFile != nil else { return }
+        if zoom.presentation.isFullScreen {
+            zoom.closeZoom()
+            return
+        }
+        zoom.presentation.isImageOnlyPreview = true
+        zoom.presentation.isFullScreen = true
+        if !zoom.presentation.zoomOverlayVisible {
+            openZoom()
+        }
+    }
+
     func toggleCloseUps() {
         guard browserPresentation.isCloseUpsPresented || !selection.selectedFiles.isEmpty else { return }
         browserPresentation.isCloseUpsPresented.toggle()

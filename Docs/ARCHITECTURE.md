@@ -136,7 +136,7 @@ All AI actions run in the main window; there is no separate AI window. `RawBrows
 
 - **View**: Sort and Filter, and every Zoom display command. The commands reach the Zoom view through `ZoomPresentationState.request(_:)`; their bare keys are handled by the views and only named in the titles.
 - **Help**: Keyboard Shortcuts (⌘/).
-- **Workspace**: Refresh Folder (⇧⌘R), Preview, Show/Hide Close-ups, Compare Selected (⌘K), Show in Finder (⌥⌘R), Show Exports, Manage Favorites and Folder Access…, and Image Browser (⌘1).
+- **Workspace**: Refresh Folder (⇧⌘R), Preview, Full-Screen Photo, Show/Hide Close-ups, Compare Selected (⌘K), Show in Finder (⌥⌘R), Show Exports, Manage Favorites and Folder Access…, and Image Browser (⌘1).
 - **AI**: Search by Description… (⌘F, focuses the toolbar search field), Find Similar Images (⇧⌘F), Find Sharpest (⇧⌘S), the index action the selected folder needs (or Cancel Indexing), Show Index Status and Manage Indexes….
 
 `BrowserPresentationState` holds what the menus and views open together: the index and export popovers, the close-ups panel and the selected Settings tab.

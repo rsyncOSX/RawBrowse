@@ -353,7 +353,7 @@ struct BrowserZoomOverlayView: View {
             dismiss()
             return .handled
         }
-        .onKeyPress(characters: CharacterSet(charactersIn: "+-0 ?jJrRsSaAeEhHcCvV\\")) { press in
+        .onKeyPress(characters: CharacterSet(charactersIn: "+-0 ?\rjJrRsSaAeEhHcCvV\\")) { press in
             handleKeyAction(ZoomOverlayKeyAction.resolve(
                 characters: press.characters,
                 keyCode: 0,
@@ -957,6 +957,10 @@ struct BrowserZoomOverlayView: View {
             fit()
             return .handled
 
+        case .toggleFullScreen:
+            viewModel.toggleFullScreenPhoto()
+            return .handled
+
         case .toggleCloseUps:
             viewModel.toggleCloseUps()
             return .handled
@@ -1047,6 +1051,10 @@ struct BrowserZoomOverlayView: View {
             guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
                   !(NSApp.keyWindow?.firstResponder is NSText) else { return event }
 
+            // Holding Return must not switch full screen on and off.
+            if event.isARepeat, event.characters == "\r" {
+                return nil
+            }
             return handleKeyEvent(event) == .handled ? nil : event
         }
     }

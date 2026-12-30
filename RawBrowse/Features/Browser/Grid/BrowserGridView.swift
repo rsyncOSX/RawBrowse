@@ -192,8 +192,8 @@ struct BrowserGridView: View {
             viewModel.navigateSelection(by: horizontalThumbnailCount)
             return .handled
         }
-        .onKeyPress(.return) {
-            viewModel.togglePreview()
+        .onKeyPress(.return, phases: .down) { _ in
+            viewModel.toggleFullScreenPhoto()
             return .handled
         }
         .onKeyPress(characters: CharacterSet(charactersIn: "vV")) { _ in
@@ -330,6 +330,8 @@ struct BrowserGridView: View {
     }
 
     private func select(_ file: BrowserFileItem) {
+        // The keys work on the clicked photo, also after using the sidebar or search field.
+        isFocused = true
         let modifiers = NSEvent.modifierFlags
         if modifiers.contains(.shift) {
             selection.extendFileSelection(to: file)

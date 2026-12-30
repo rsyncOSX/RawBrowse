@@ -14,7 +14,7 @@ struct KeyboardShortcutsView: View {
             Section(title: "Browse", rows: [
                 ("Move", "← → ↑ ↓"),
                 ("Preview, or close the photo", "Space"),
-                ("Preview", "Return"),
+                ("Full screen on / off", "Return"),
                 ("Compare", "⌘K"),
                 ("Close-ups", "C"),
                 ("Copy originals", "⌘C"),

@@ -15,6 +15,7 @@ nonisolated enum ZoomOverlayKeyAction: Equatable {
     case toggleUneditedRAW
     case nextPossiblySoft
     case fit
+    case toggleFullScreen
     case toggleCloseUps
     case showShortcuts
 
@@ -44,7 +45,7 @@ nonisolated enum ZoomOverlayKeyAction: Equatable {
 
     private nonisolated static let characterActions: [String: ZoomOverlayKeyAction] = [
         "+": .zoomIn, "-": .zoomOut, "0": .fit,
-        " ": .escape, "?": .showShortcuts,
+        " ": .escape, "\r": .toggleFullScreen, "?": .showShortcuts,
         "j": .selectJPG, "J": .selectJPG,
         "r": .selectRAW, "R": .selectRAW,
         "s": .toggleSubjectOutline, "S": .toggleSubjectOutline,

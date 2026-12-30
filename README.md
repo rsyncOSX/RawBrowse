@@ -46,6 +46,7 @@ RawBrowse never changes your original photos and never uploads them.
 - **Quieter window**: the CLIP index and Soft Frames share the **Checks** button, the Preview button is gone, and the bar below the grid appears only when it has something to show.
 - **Photo first in Close-ups**: each card now starts with the photo, edge to edge, with the overview in its corner. The region controls fold away and stay as you left them, and the detected-faces section appears only when it has something to show.
 - **The photo stays put when opening Close-ups**: in zoom, the panel now floats over the photo, next to the RAW 9 panel.
+- **Full screen with Return**: Return now shows the selected photo on the whole screen, from the grid or zoom. Esc closes it and leaves full screen. Space still shows the photo in the window.
 
 ## What's new in 1.3.4
 
@@ -170,7 +171,7 @@ This is why RawBrowse asks once for your home folder and for each disk, instead 
 ## Browsing and viewing
 
 - **Grid**: thumbnails for every supported file in the selected folder. Select with click, ⌘-click and ⇧-click, or the arrow keys. Click outside the thumbnails to clear the selection.
-- **Zoom**: double-click a photo to open it with the zoom controls, or press Space or Return to show only the photo. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A), also from the **Overlays** menu below the photo. A row of small thumbnails at the bottom marks the photo on screen and shows its name and position; scroll it and click a thumbnail to jump to that photo. Press H to hide everything but the photo, or to bring the controls back. The controls fade when the pointer rests; move it to bring them back.
+- **Zoom**: double-click a photo to open it with the zoom controls, press Space to show only the photo in the window, or press Return to show it full screen. Esc closes it. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A), also from the **Overlays** menu below the photo. A row of small thumbnails at the bottom marks the photo on screen and shows its name and position; scroll it and click a thumbnail to jump to that photo. Press H to hide everything but the photo, or to bring the controls back. The controls fade when the pointer rests; move it to bring them back.
 - **Clipping warnings**: markers in the histogram's top corners light up when shadows (blue, left) or highlights (red, right) are clipped, and show the share of clipped pixels. A highlight counts as clipped when any color channel is at full white; a shadow when all channels are black. Clipping below 0.05 % of the image, such as a catchlight, is ignored.
 - **Metadata**: camera, lens, exposure, ISO, dimensions and focus point.
 - **Ratings**: star ratings and rejects written by other editors are shown read-only, from `IMG.xmp` or `IMG.ARW.xmp` sidecars and from XMP embedded in JPEG, HEIC, TIFF and DNG. They show in zoom and on the thumbnails, and update when another editor changes a sidecar. RawBrowse never writes XMP.
@@ -279,7 +280,8 @@ Results are saved in RawBrowse's cache, so a checked folder shows its marks agai
 | Anywhere | ⇧⌘S | Find sharpest frame in the selection |
 | Sidebar | ↑ ↓ / ← → | Move between folders / collapse and expand |
 | Grid | Arrow keys | Change selection |
-| Grid | Space, Return | Show only the photo (H shows the zoom controls) |
+| Grid | Space | Show only the photo (H shows the zoom controls) |
+| Grid, Zoom | Return | Show only the photo, full screen; again closes it |
 | Grid, Zoom | C | Show or hide Close-ups |
 | Grid, Zoom, Compare | ? or ⌘/ | All shortcuts |
 | Grid, Zoom | ⌘K | Compare two to four selected photos |

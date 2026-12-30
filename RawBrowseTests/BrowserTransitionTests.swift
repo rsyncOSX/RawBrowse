@@ -94,4 +94,34 @@ struct BrowserTransitionTests {
         #expect(!presentation.isImageOnlyPreview)
         model.zoom.closeZoom()
     }
+
+    @Test func `Return shows only the photo in full screen until Zoom closes`() {
+        let model = FileBrowserViewModel()
+        let files = (0 ..< 2).map { BrowserFileItem(url: URL(filePath: "/tmp/fullscreen-\($0).jpg")) }
+        let presentation = model.zoom.presentation
+        model.toggleFullScreenPhoto()
+        #expect(!presentation.isFullScreen)
+
+        model.contents.files = files
+        model.selection.selectOnlyFile(files[0])
+        model.toggleFullScreenPhoto()
+        #expect(presentation.zoomOverlayVisible)
+        #expect(presentation.isImageOnlyPreview)
+        #expect(presentation.isFullScreen)
+        // The next photo stays in full screen.
+        model.navigateSelection(by: 1)
+        #expect(presentation.isFullScreen)
+        model.toggleFullScreenPhoto()
+        #expect(!presentation.zoomOverlayVisible)
+        #expect(!presentation.isFullScreen)
+
+        // From an open Zoom, and closed like Escape does.
+        model.openZoom(for: files[0])
+        model.toggleFullScreenPhoto()
+        #expect(presentation.isFullScreen)
+        #expect(presentation.isImageOnlyPreview)
+        model.zoom.closeZoom()
+        #expect(!presentation.isFullScreen)
+        #expect(!presentation.isImageOnlyPreview)
+    }
 }

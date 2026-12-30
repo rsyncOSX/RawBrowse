@@ -22,6 +22,8 @@ struct FileBrowserView: View {
     @FocusState private var isSearchFieldFocused: Bool
     @State private var closeUps = CloseUpModel(storage: BrowserCloseUpRegionStore())
     @State private var closeUpRenderer = BrowserCloseUpRenderer()
+    /// Close-ups were open before the photo went full screen.
+    @State private var reopensCloseUps = false
     private let exports = RAW9ExportQueue.shared
 
     var body: some View {
@@ -31,6 +33,22 @@ struct FileBrowserView: View {
                 Divider()
                 BrowserCloseUpsView(model: closeUps, renderer: closeUpRenderer,
                                     onClose: { presentation.isCloseUpsPresented = false })
+            }
+        }
+        .toolbarVisibility(zoomPresentation.isFullScreen ? .hidden : .automatic, for: .windowToolbar)
+        .background {
+            PhotoFullScreenReader(isFullScreen: zoomPresentation.isFullScreen) {
+                zoomPresentation.isFullScreen = false
+            }
+        }
+        .onChange(of: zoomPresentation.isFullScreen) { _, isFullScreen in
+            // Full screen starts with only the photo; C still shows Close-ups.
+            if isFullScreen {
+                reopensCloseUps = presentation.isCloseUpsPresented
+                presentation.isCloseUpsPresented = false
+            } else if reopensCloseUps {
+                reopensCloseUps = false
+                presentation.isCloseUpsPresented = true
             }
         }
         .onChange(of: zoomPresentation.isZoomFocusPointVisible, initial: true) { _, enabled in

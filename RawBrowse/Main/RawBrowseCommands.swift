@@ -17,6 +17,10 @@ struct RawBrowseCommands: Commands {
             Divider()
             Button("Preview  (Space)", systemImage: "arrow.up.left.and.arrow.down.right") { viewModel.togglePreview() }
                 .disabled(viewModel.selection.selectedFile == nil || viewModel.zoom.presentation.zoomOverlayVisible)
+            Button("Full-Screen Photo  (Return)", systemImage: "arrow.up.backward.and.arrow.down.forward.rectangle") {
+                viewModel.toggleFullScreenPhoto()
+            }
+            .disabled(viewModel.selection.selectedFile == nil || viewModel.compare.isVisible)
             Button(presentation.isCloseUpsPresented ? "Hide Close-ups  (C)" : "Show Close-ups  (C)", systemImage: "viewfinder") {
                 viewModel.toggleCloseUps()
             }
