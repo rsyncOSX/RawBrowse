@@ -1,9 +1,17 @@
+import PhotoEvidenceUI
 import RawParserKit
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct BrowserZoomOverlayView: View {
+    let closeUps: CloseUpModel
+    let closeUpRenderer: BrowserCloseUpRenderer
+    let showsCloseUps: Bool
+    let onCloseCloseUps: () -> Void
+
     @Environment(\.displayScale) private var displayScale
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Environment(SelectionModel.self) private var selection
 
@@ -268,8 +276,10 @@ struct BrowserZoomOverlayView: View {
                 .padding(.horizontal, 18)
                 .padding(.bottom, 18)
             }
-            // Keeps the navigation and zoom buttons clear of the floating RAW 9 panel.
-            .modifier(TrailingClearance { showsRAWPanel ? rawPanelWidth : 0 })
+            // Keeps the navigation and zoom buttons clear of the floating panels.
+            .modifier(TrailingClearance {
+                (showsRAWPanel ? rawPanelWidth : 0) + (showsCloseUps ? FloatingCloseUpsStyle.clearance : 0)
+            })
             // Keep the JPG/RAW change handler and export/crop presentations mounted in preview mode.
             .opacity(isImageOnlyPreview ? 0 : 1)
             .allowsHitTesting(!isImageOnlyPreview)
@@ -280,19 +290,27 @@ struct BrowserZoomOverlayView: View {
                 .opacity(0)
                 .frame(width: 0, height: 0)
         }
-        // An overlay, so showing or hiding the panel never moves or resizes the photo.
+        // An overlay, so showing or hiding a panel never moves or resizes the photo.
         .overlay(alignment: .trailing) {
-            ObservationScope {
-                if showsRAWPanel {
-                    rawAdjustmentPanel
-                        .frame(width: rawPanelWidth)
-                        .clipped()
-                        .opacity(isImageOnlyPreview ? 0 : 1)
-                        // Inert while the next photo's RAW 9 support is being checked.
-                        .allowsHitTesting(!isImageOnlyPreview && supportsRAW9)
-                        .accessibilityHidden(isImageOnlyPreview)
+            HStack(spacing: 0) {
+                if showsCloseUps {
+                    BrowserCloseUpsView(model: closeUps, renderer: closeUpRenderer, onClose: onCloseCloseUps)
+                        .modifier(FloatingCloseUpsStyle())
+                        .transition(.opacity)
+                }
+                ObservationScope {
+                    if showsRAWPanel {
+                        rawAdjustmentPanel
+                            .frame(width: rawPanelWidth)
+                            .clipped()
+                            .opacity(isImageOnlyPreview ? 0 : 1)
+                            // Inert while the next photo's RAW 9 support is being checked.
+                            .allowsHitTesting(!isImageOnlyPreview && supportsRAW9)
+                            .accessibilityHidden(isImageOnlyPreview)
+                    }
                 }
             }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: showsCloseUps)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !isImageOnlyPreview {

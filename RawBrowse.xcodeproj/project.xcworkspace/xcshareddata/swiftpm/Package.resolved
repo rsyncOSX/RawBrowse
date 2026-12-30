@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "git@github.com:rsyncOSX/PhotoEvidenceKit.git",
       "state" : {
-        "revision" : "32910ddeccf869dcb95282d7fdd43465ba8c0f49",
-        "version" : "1.1.6"
+        "revision" : "c6cdd660341ae01d30458c208e507130cd916e2c",
+        "version" : "1.1.7"
       }
     },
     {

@@ -124,8 +124,22 @@ private actor BrowserDetectedFaceLoader {
     }
 }
 
+/// Whether the close-ups panel has detected crops, or a problem, to show above the frames.
+nonisolated enum BrowserDetectedFacesPresence: Equatable, Sendable {
+    case empty
+    case content
+
+    /// One frame stays hidden until something is found, so checking a photo without a
+    /// face does not move the close-up. Several frames stay until every one is empty.
+    static func showsSection(urls: [URL], presence: [URL: Self]) -> Bool {
+        if urls.count == 1 { return presence[urls[0]] == .content }
+        return urls.contains { presence[$0] != .empty }
+    }
+}
+
 private struct BrowserDetectedFacesView: View {
     let url: URL
+    let onPresence: (BrowserDetectedFacesPresence) -> Void
 
     private enum State {
         case loading
@@ -165,10 +179,12 @@ private struct BrowserDetectedFacesView: View {
                         }
                     }
                 }
-                HStack {
-                    faceStatusLabel(status)
-                    if status == .unavailable || animals == nil {
-                        Button("Retry") { retry += 1 }.controlSize(.small)
+                if status != .noFace || animals == nil {
+                    HStack {
+                        if status != .noFace { faceStatusLabel(status) }
+                        if status == .unavailable || animals == nil {
+                            Button("Retry") { retry += 1 }.controlSize(.small)
+                        }
                     }
                 }
                 if animals == nil {
@@ -192,10 +208,13 @@ private struct BrowserDetectedFacesView: View {
                 let detections = try await BrowserDetectedFaceLoader.shared.load(url)
                 try Task.checkCancellation()
                 state = .loaded(faces: detections.faces, animals: detections.animals, status: detections.status)
+                let isEmpty = detections.status == .noFace && detections.animals?.isEmpty == true
+                onPresence(isEmpty ? .empty : .content)
                 guard !detections.faces.isEmpty else { return }
             } catch {
                 guard !Task.isCancelled else { return }
                 state = .unavailable
+                onPresence(.content)
                 return
             }
             do {
@@ -250,15 +269,33 @@ private struct BrowserDetectedFacesView: View {
     }
 }
 
+/// Hidden, but still loading, until there is a detected crop or a problem to show.
 struct BrowserDetectedFacesSection: View {
     let files: [BrowserCloseUpFile]
+    @State private var presence: [URL: BrowserDetectedFacesPresence] = [:]
+
+    private var isShown: Bool {
+        BrowserDetectedFacesPresence.showsSection(urls: files.map(\.url), presence: presence)
+    }
 
     var body: some View {
+        VStack(spacing: 0) {
+            faces
+            Divider()
+        }
+        .frame(height: isShown ? nil : 0, alignment: .top)
+        .clipped()
+        .allowsHitTesting(isShown)
+        .accessibilityHidden(!isShown)
+    }
+
+    private var faces: some View {
         VStack(alignment: .leading, spacing: 6) {
             if files.count > 1 {
                 ScrollViewReader { proxy in
-                    Menu("Jump to image (\(files.count))") {
-                        ForEach(files, id: \.url) { file in
+                    let listed = files.filter { presence[$0.url] != .empty }
+                    Menu("Jump to image (\(listed.count))") {
+                        ForEach(listed, id: \.url) { file in
                             Button(file.url.lastPathComponent) {
                                 proxy.scrollTo(file.url, anchor: .top)
                             }
@@ -267,18 +304,28 @@ struct BrowserDetectedFacesSection: View {
                     .controlSize(.small)
 
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 10) {
+                        LazyVStack(alignment: .leading, spacing: 0) {
                             ForEach(files, id: \.url) { file in
-                                BrowserDetectedFacesView(url: file.url)
-                                    .id(file.refreshRevision)
-                                    .id(file.url)
+                                let isEmpty = presence[file.url] == .empty
+                                VStack(alignment: .leading, spacing: isEmpty ? 0 : 4) {
+                                    if !isEmpty {
+                                        Text(file.url.lastPathComponent)
+                                            .font(.caption.weight(.medium))
+                                            .lineLimit(1)
+                                            .help(file.url.lastPathComponent)
+                                    }
+                                    BrowserDetectedFacesView(url: file.url) { presence[file.url] = $0 }
+                                        .id(file.refreshRevision)
+                                }
+                                .padding(.bottom, isEmpty ? 0 : 10)
+                                .id(file.url)
                             }
                         }
                     }
                     .frame(maxHeight: 260)
                 }
             } else if let file = files.first {
-                BrowserDetectedFacesView(url: file.url)
+                BrowserDetectedFacesView(url: file.url) { presence[file.url] = $0 }
                     .id(file.refreshRevision)
             }
         }

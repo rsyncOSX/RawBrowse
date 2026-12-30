@@ -675,7 +675,7 @@ The pipeline supports presets (Auto, Full Subject, Head/Face) and scopes (Automa
 
 ## 14. Close-ups
 
-The close-ups panel (toolbar **Close-ups**) shows manual close-up regions, detected faces and animal landmarks for the selected images. The views and evidence engine come from PhotoEvidenceKit (`PhotoEvidenceUI`, `PhotoEvidenceEngine`, `PhotoEvidenceContracts`). The app supplies adapters:
+The close-ups panel (toolbar **Close-ups**) shows manual close-up regions, detected faces and animal landmarks for the selected images. In zoom it floats over the photo, next to the RAW 9 panel; beside the grid and Compare it takes its own width. The views and evidence engine come from PhotoEvidenceKit (`PhotoEvidenceUI`, `PhotoEvidenceEngine`, `PhotoEvidenceContracts`). The app supplies adapters:
 
 - `BrowserCloseUpRenderer` (in `BrowserCloseUpAdapter.swift`): access leases and image services.
 - `BrowserCloseUpDecodedSource`: decoding, matching the RAW 9 straighten-then-crop pipeline without changing the editing session.
@@ -807,7 +807,7 @@ Pinned to exact versions in the Xcode project; resolved revisions are in `RawBro
 | [RawParserKit](https://github.com/rsyncOSX/RawParserKit) | 1.3.3 | RAW formats, thumbnails, embedded previews, metadata, focus points, developed full-size JPEGs |
 | [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) | 3.1.0 | Core AI CLIP and SAM 3 providers, embeddings, segmentation and mask storage, workflow contracts |
 | [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.3 | Whole-frame sharpness for Deep Review preselection; face evidence for close-ups and eye state |
-| [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.6 | Close-ups, detected faces and animal landmarks |
+| [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.7 | Close-ups, detected faces and animal landmarks |
 | [RawCullCore](https://github.com/rsyncOSX/RawCullCore) | 1.1.5 | Luminance histogram |
 
 PhotoAIKit pulls in Apple's `coreai-models` and its tokenizer and model tooling (`swift-transformers`, `swift-huggingface`, `swift-jinja`, `xgrammar`, `yyjson`, `swift-crypto`, `swift-asn1`, `swift-collections`, `eventsource`).

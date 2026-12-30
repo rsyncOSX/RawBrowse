@@ -27,7 +27,7 @@ struct FileBrowserView: View {
     var body: some View {
         HStack(spacing: 0) {
             browserWorkspace
-            if presentation.isCloseUpsPresented {
+            if presentation.isCloseUpsPresented, !closeUpsFloat {
                 Divider()
                 BrowserCloseUpsView(model: closeUps, renderer: closeUpRenderer,
                                     onClose: { presentation.isCloseUpsPresented = false })
@@ -43,6 +43,12 @@ struct FileBrowserView: View {
                 zoomPresentation.isZoomFocusPointVisible = enabled
             }
         }
+    }
+
+    /// In zoom the close-ups float over the photo, so opening them does not move it.
+    /// Beside the grid and Compare they take width of their own.
+    private var closeUpsFloat: Bool {
+        zoomPresentation.zoomOverlayVisible && !compare.isVisible
     }
 
     private var browserWorkspace: some View {
@@ -73,7 +79,9 @@ struct FileBrowserView: View {
             }
 
             if zoomPresentation.zoomOverlayVisible {
-                BrowserZoomOverlayView()
+                BrowserZoomOverlayView(closeUps: closeUps, closeUpRenderer: closeUpRenderer,
+                                       showsCloseUps: presentation.isCloseUpsPresented && closeUpsFloat,
+                                       onCloseCloseUps: { presentation.isCloseUpsPresented = false })
                     .transition(.opacity)
                     .zIndex(10)
             }

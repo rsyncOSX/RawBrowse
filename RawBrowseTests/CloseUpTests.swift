@@ -54,4 +54,15 @@ struct CloseUpTests {
         second.updateFrames([CloseUpFrame(id: frame.id, name: frame.name, revision: "changed")])
         #expect(second.region(for: frame.id) == CloseUpRegion())
     }
+
+    @Test func `detected faces stay hidden until there is something to show`() {
+        let a = URL(filePath: "/a.arw"), b = URL(filePath: "/b.arw")
+        typealias Presence = BrowserDetectedFacesPresence
+        #expect(!Presence.showsSection(urls: [a], presence: [:]))
+        #expect(!Presence.showsSection(urls: [a], presence: [a: .empty]))
+        #expect(Presence.showsSection(urls: [a], presence: [a: .content]))
+        #expect(Presence.showsSection(urls: [a, b], presence: [a: .empty]))
+        #expect(!Presence.showsSection(urls: [a, b], presence: [a: .empty, b: .empty]))
+        #expect(!Presence.showsSection(urls: [], presence: [:]))
+    }
 }

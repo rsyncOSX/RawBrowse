@@ -4,6 +4,8 @@ import SwiftUI
 
 /// App composition boundary. The package itself never reads browser environments.
 struct BrowserCloseUpsView: View {
+    static let panelWidth: CGFloat = 304
+
     @Environment(SelectionModel.self) private var selection
     @Environment(FileBrowserViewModel.self) private var browser
     @Environment(ZoomModel.self) private var zoom
@@ -42,10 +44,10 @@ struct BrowserCloseUpsView: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
+                    Divider()
                 } else {
                     BrowserDetectedFacesSection(files: snapshot.files)
                 }
-                Divider()
             }
             CloseUpPanel(frames: frames, currentFrameID: selection.selectedFile?.url,
                          model: model, renderer: renderer, renderSources: sources, afPoints: afPoints,
@@ -62,7 +64,7 @@ struct BrowserCloseUpsView: View {
                              }
                          }, onClose: onClose)
         }
-        .frame(width: 304)
+        .frame(width: Self.panelWidth)
         .overlay(alignment: .bottom) {
             if let preparationFailure {
                 Text(preparationFailure).font(.caption).padding(8).background(.regularMaterial)
@@ -85,5 +87,27 @@ struct BrowserCloseUpsView: View {
                 preparationFailure = nil
             } catch is CancellationError { return } catch { preparationFailure = error.localizedDescription }
         }
+    }
+}
+
+/// The look of the close-ups panel when it floats over the zoomed photo.
+struct FloatingCloseUpsStyle: ViewModifier {
+    static let inset: CGFloat = 8
+    /// Width the floating panel covers, with its gap on both sides.
+    static let clearance = BrowserCloseUpsView.panelWidth + 2 * inset
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .clipShape(.rect(cornerRadius: 12))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(.white.opacity(0.15), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+            .contentShape(.rect(cornerRadius: 12))
+            .shadow(color: .black.opacity(0.35), radius: 14, y: 4)
+            .padding(Self.inset)
     }
 }

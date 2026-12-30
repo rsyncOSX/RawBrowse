@@ -44,6 +44,8 @@ RawBrowse never changes your original photos and never uploads them.
 - **One meaning per key**: H shows or hides the zoom controls (it was P), Space opens and closes a photo, 0 fits it, and C shows Close-ups. N, P and X no longer do anything.
 - **Quieter zoom view**: one small row of controls that fades when the pointer rests. Info, focus point, subject outline and unedited RAW are under its **Overlays** menu. The arrow buttons are gone.
 - **Quieter window**: the CLIP index and Soft Frames share the **Checks** button, the Preview button is gone, and the bar below the grid appears only when it has something to show.
+- **Photo first in Close-ups**: each card now starts with the photo, edge to edge, with the overview in its corner. The region controls fold away and stay as you left them, and the detected-faces section appears only when it has something to show.
+- **The photo stays put when opening Close-ups**: in zoom, the panel now floats over the photo, next to the RAW 9 panel.
 
 ## What's new in 1.3.4
 
@@ -177,7 +179,7 @@ This is why RawBrowse asks once for your home folder and for each disk, instead 
 - **Compare**: with two to four photos selected, in the grid or by Command-click or Shift-click in the zoom filmstrip, **Compare** (⌘K) shows their camera previews side by side. Pinch, + and − zoom all of them together; drag moves each photo on its own. Double-click switches between actual pixels and fit. The × on a photo sets it aside, without changing the file, until one is left. **RAW** (R) develops the RAW files at full size, with the RAW 9 settings saved next to each photo or the decoder's defaults when there are none; the line above each photo says which. J shows the camera previews again.
 - **Other apps**: right-click a photo and choose **Show in Finder** (⌥⌘R) or **Open With**. If the photo is part of the selection, all selected photos are included.
 - **Copy**: **Edit › Copy** (⌘C) copies the selected originals (or the photo shown in zoom) so you can paste them in Finder.
-- **Close-ups**: inspect manual close-ups, detected faces and animal landmarks across the selected photos. Each detected face shows whether its eyes look open (green), closed (red) or unclear.
+- **Close-ups**: inspect manual close-ups, detected faces and animal landmarks across the selected photos. Each detected face shows whether its eyes look open (green), closed (red) or unclear. The section stays hidden when no face or animal is found. Drag the crop to pan, or drag the blue box in the small overview to choose another region. Below each photo, **Zoom** sets the magnification, **Region** opens the crop size and **Use AF point**, and **•••** pins the photo as a reference, shows it in zoom or resets the view. At the top, **Fit** and **Pixels** set the scale, and **Link** pans and zooms all photos together. In zoom, the panel floats over the photo; beside the grid and Compare it takes its own space.
 - **Live updates**: when images in the open folder are added, deleted, renamed or changed in Finder, Terminal or another app, the grid updates by itself and keeps your selection. **Workspace › Refresh Folder** (⇧⌘R) rescans manually, for example on network disks that do not report changes.
 
 Thumbnails and previews are cached in memory and on disk for speed. **Settings › Memory** and **Settings › Cache** control the cache sizes and let you clear them.
@@ -392,7 +394,7 @@ Packages are pinned to exact versions in the Xcode project. Resolved revisions a
 | [RawParserKit](https://github.com/rsyncOSX/RawParserKit) | 1.3.3 | RAW formats, thumbnails, embedded previews, metadata and focus points |
 | [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) | 3.1.0 | Core AI CLIP and SAM 3, embeddings, subject masks and workflow contracts |
 | [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.3 | Sharpness measurement for Find Sharpest; face evidence for eye state |
-| [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.6 | Close-ups, detected faces and animal landmarks |
+| [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.7 | Close-ups, detected faces and animal landmarks |
 | [RawCullCore](https://github.com/rsyncOSX/RawCullCore) | 1.1.5 | Luminance histogram |
 
 These packages are pulled in indirectly through PhotoAIKit:

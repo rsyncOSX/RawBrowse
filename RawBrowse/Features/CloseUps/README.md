@@ -25,6 +25,9 @@ navigation and preview resets until switched off. Each new frame centers on its
 own recorded AF point when metadata arrives. Enabling it opens the selected image
 in the main preview; Show image preserves the current AF preference.
 
+In zoom the panel floats over the photo, to the left of the RAW 9 panel, so opening it
+does not move the photo. Beside the grid and Compare it takes width of its own.
+
 The right-hand panel supports Pin/Replace/Unpin reference, independent regions,
 relative linked pan/zoom, unlink/reset and saved regions across navigation and
 relaunch. Pinning is temporary and never changes ratings or winners. Reset region
