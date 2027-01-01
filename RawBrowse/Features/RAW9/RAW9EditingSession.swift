@@ -25,6 +25,19 @@ final class RAW9EditingSession {
 
     var copiedRAW9Adjustments: RAW9Adjustments?
     var raw9SidecarError: String?
+    /// Earlier and undone adjustments of one photo, as whole snapshots.
+    private struct EditHistory {
+        static let limit = 100
+        var undo: [RAW9Adjustments] = []
+        var redo: [RAW9Adjustments] = []
+    }
+
+    /// Kept per photo until the app quits, so undo never changes another photo.
+    private var histories: [URL: EditHistory] = [:]
+    /// Set while a slider is dragged, so the whole drag is one undo step.
+    @ObservationIgnored private var isGroupingEdits = false
+    @ObservationIgnored private var groupHasUndoStep = false
+
     private struct PendingSave {
         let adjustments: RAW9Adjustments
         let access: CatalogAccessLease?
@@ -58,6 +71,7 @@ final class RAW9EditingSession {
     func prepare(for url: URL) -> Bool {
         let shouldLoad = raw9LoadedSidecarURL != url
         if raw9AdjustmentURL != url {
+            endEditGroup()
             setAdjustments(RAW9Adjustments(), persist: false)
             raw9AdjustmentURL = url
             raw9SidecarError = nil
@@ -110,6 +124,7 @@ final class RAW9EditingSession {
     }
 
     func close() {
+        endEditGroup()
         raw9AdjustmentURL = nil
         raw9LoadedSidecarURL = nil
         // Pending writes intentionally retain the session and access after navigation.
@@ -129,6 +144,9 @@ final class RAW9EditingSession {
     private func setAdjustments(_ adjustments: RAW9Adjustments, persist: Bool) {
         guard currentRAW9Adjustments != adjustments else { return }
         let previous = currentRAW9Adjustments
+        if persist {
+            recordUndoStep(previous)
+        }
         withMutation(keyPath: \.raw9Adjustments) {
             currentRAW9Adjustments = adjustments
         }
@@ -146,15 +164,83 @@ final class RAW9EditingSession {
         copiedRAW9Adjustments = raw9Adjustments
     }
 
+    /// Crop and straightening fit one photo, so they stay as they are unless asked for.
     @discardableResult
-    func pasteRAW9Adjustments() -> Bool {
-        guard let adjustments = copiedRAW9Adjustments,
+    func pasteRAW9Adjustments(includingCrop: Bool = false) -> Bool {
+        guard var adjustments = copiedRAW9Adjustments,
               let url = raw9AdjustmentURL else { return false }
-        // A pending sidecar read must not replace pasted values, including defaults.
+        if !includingCrop {
+            adjustments.crop = currentRAW9Adjustments.crop
+            adjustments.straightenAngle = currentRAW9Adjustments.straightenAngle
+        }
+        endEditGroup()
+        if adjustments != currentRAW9Adjustments {
+            recordUndoStep(currentRAW9Adjustments)
+        }
+        replaceAndSave(adjustments, for: url)
+        return true
+    }
+
+    /// A pending sidecar read must not replace these values, including defaults.
+    private func replaceAndSave(_ adjustments: RAW9Adjustments, for url: URL) {
         raw9LoadedSidecarURL = url
         setAdjustments(adjustments, persist: false)
         scheduleRAW9SidecarSave(for: url)
-        return true
+    }
+
+    // MARK: Undo
+
+    var canUndo: Bool {
+        raw9AdjustmentURL.flatMap { histories[$0] }?.undo.isEmpty == false
+    }
+
+    var canRedo: Bool {
+        raw9AdjustmentURL.flatMap { histories[$0] }?.redo.isEmpty == false
+    }
+
+    func undo() {
+        step(from: \.undo, to: \.redo)
+    }
+
+    func redo() {
+        step(from: \.redo, to: \.undo)
+    }
+
+    /// Edits until `endEditGroup()` become one undo step.
+    func beginEditGroup() {
+        isGroupingEdits = true
+        groupHasUndoStep = false
+    }
+
+    func endEditGroup() {
+        // A drag that ended where it began changed nothing.
+        if groupHasUndoStep, let url = raw9AdjustmentURL, histories[url]?.undo.last == currentRAW9Adjustments {
+            histories[url]?.undo.removeLast()
+        }
+        isGroupingEdits = false
+        groupHasUndoStep = false
+    }
+
+    private func recordUndoStep(_ previous: RAW9Adjustments) {
+        guard let url = raw9AdjustmentURL, !groupHasUndoStep else { return }
+        groupHasUndoStep = isGroupingEdits
+        var history = histories[url] ?? EditHistory()
+        history.undo.append(previous)
+        if history.undo.count > EditHistory.limit {
+            history.undo.removeFirst()
+        }
+        history.redo.removeAll()
+        histories[url] = history
+    }
+
+    private func step(from source: WritableKeyPath<EditHistory, [RAW9Adjustments]>,
+                      to target: WritableKeyPath<EditHistory, [RAW9Adjustments]>) {
+        endEditGroup()
+        guard let url = raw9AdjustmentURL, var history = histories[url],
+              let adjustments = history[keyPath: source].popLast() else { return }
+        history[keyPath: target].append(currentRAW9Adjustments)
+        histories[url] = history
+        replaceAndSave(adjustments, for: url)
     }
 
     @discardableResult
@@ -271,6 +357,7 @@ extension RAW9EditingSession {
         field("moireReduction", \.moireReduction),
         field("despeckle", \.despeckle),
         field("lensCorrection", \.lensCorrection),
-        field("gamutMapping", \.gamutMapping)
+        field("gamutMapping", \.gamutMapping),
+        field("toneContrast", \.toneContrast)
     ]
 }

@@ -108,8 +108,8 @@ final class ZoomModel {
         refreshRAW9Preview()
     }
 
-    func pasteRAW9Adjustments() {
-        guard raw9.pasteRAW9Adjustments() else { return }
+    func pasteRAW9Adjustments(includingCrop: Bool = false) {
+        guard raw9.pasteRAW9Adjustments(includingCrop: includingCrop) else { return }
         useDevelopedRAW = true
         refreshRAW9Preview()
     }

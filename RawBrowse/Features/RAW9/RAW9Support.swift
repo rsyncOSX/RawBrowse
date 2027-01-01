@@ -66,6 +66,8 @@ nonisolated struct RAW9Adjustments: Equatable, Sendable, Codable {
     var straightenAngle: Double?
     var shadowBoost: Double?
     var globalToneMap: Double?
+    /// The earlier contrast, a multiplier in linear light that crushes shadows. Still rendered,
+    /// so photos edited with it keep their look; the slider now sets `toneContrast`.
     var overallContrast: Double?
     var saturation: Double?
     var vibrance: Double?
@@ -78,6 +80,8 @@ nonisolated struct RAW9Adjustments: Equatable, Sendable, Codable {
     var despeckle: Double?
     var lensCorrection: Bool?
     var gamutMapping: Bool?
+    /// Contrast as a curve around middle gray, -1...1; nil is neutral.
+    var toneContrast: Double?
 }
 
 /// Shared Core Image geometry for the crop draft, developed previews, and exports.
@@ -175,6 +179,30 @@ nonisolated struct RAW9ToneDefaults: Sendable {
     var isMoireReductionSupported = false
     var isDespeckleSupported = false
     var isLensCorrectionSupported = false
+}
+
+/// Contrast on gamma-encoded sRGB values, where equal steps look equal. Black, middle gray
+/// and white stay put, and the curve never falls, so no tone is pushed to black.
+nonisolated enum RAW9ContrastCurve {
+    private static let sampleCount = 256
+
+    static func value(_ x: Double, amount: Double) -> Double {
+        let smooth = x * x * (3 - 2 * x)
+        return x + min(1, max(-1, amount)) * (smooth - x)
+    }
+
+    /// Runs last: it works within the sRGB range that previews and exports use.
+    static func apply(to image: CIImage, amount: Double) -> CIImage {
+        let samples = (0 ..< sampleCount).flatMap { index in
+            let y = Float(value(Double(index) / Double(sampleCount - 1), amount: amount))
+            return [y, y, y]
+        }
+        return image.applyingFilter("CIColorCurves", parameters: [
+            "inputCurvesData": samples.withUnsafeBufferPointer { Data(buffer: $0) },
+            "inputCurvesDomain": CIVector(x: 0, y: 1),
+            "inputColorSpace": CGColorSpace(name: CGColorSpace.sRGB)!
+        ])
+    }
 }
 
 /// Keeps the filter and its intermediate render cache off the main actor.
@@ -393,6 +421,9 @@ actor RAW9PreviewRenderer {
         if let vibrance = adjustments.vibrance, vibrance != 0 {
             output = output.applyingFilter("CIVibrance", parameters: ["inputAmount": vibrance])
         }
+        if let contrast = adjustments.toneContrast, contrast != 0 {
+            output = RAW9ContrastCurve.apply(to: output, amount: contrast)
+        }
         return output
     }
 
@@ -514,6 +545,7 @@ actor RAW9SidecarStore {
 
     private nonisolated static func isValid(_ value: RAW9Adjustments) -> Bool {
         (value.overallContrast.map { $0.isFinite && (0 ... 2).contains($0) } ?? true)
+            && (value.toneContrast.map { $0.isFinite && (-1 ... 1).contains($0) } ?? true)
             && (value.saturation.map { $0.isFinite && (0 ... 2).contains($0) } ?? true)
             && (value.vibrance.map { $0.isFinite && (-1 ... 1).contains($0) } ?? true)
             && (value.straightenAngle.map { $0.isFinite && (-15 ... 15).contains($0) } ?? true)

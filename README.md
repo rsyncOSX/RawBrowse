@@ -41,6 +41,11 @@ RawBrowse never changes your original photos and never uploads them.
 ## What's new in 1.3.6
 
 - **Soft-frame status in the toolbar**: what the check says about the selected photo, and **Highlight**, moved from the bottom bars to the toolbar. The toolbar and the thumbnail row no longer shift from photo to photo.
+- **Gentler RAW 9 contrast**: **Contrast** is now a curve around middle gray, so dark tones are no longer pushed to black. Photos already edited with the old contrast keep their look until you move the slider.
+- **Shorter RAW 9 panel**: sliders the decoder doesn't support for a photo are hidden instead of dimmed. Highlight recovery and gamut mapping are under **Advanced**. Saved edits are kept.
+- **Undo RAW 9 edits**: ⌘Z and ⇧⌘Z, or the arrows at the top of the panel, step through the edits to the photo until you quit RawBrowse. One slider drag is one step.
+- **Paste leaves the crop alone**: pasting adjustments keeps the photo's own crop and straightening. Use ⇧⌘V or the Paste menu to include them.
+- **Easier temperature and detail sliders**: the temperature slider gives most of its travel to common values, and noise and detail contrast show the actual amount, as sharpness does.
 
 ## What's new in 1.3.5
 
@@ -192,19 +197,19 @@ Thumbnails and previews are cached in memory and on disk for speed. **Settings �
 
 ## RAW 9 editing and export
 
-In zoom view, switch from **JPG** to **RAW 9** when Apple's RAW decoder supports the camera. Adjust white balance, exposure, noise reduction, sharpness, detail contrast, contrast, saturation, vibrance, shadows and tone, straighten, or crop. Copy and paste adjustments between photos.
+In zoom view, switch from **JPG** to **RAW 9** when Apple's RAW decoder supports the camera. Adjust white balance, exposure, noise reduction, sharpness, detail contrast, contrast, saturation, vibrance, shadows and tone, straighten, or crop. Copy and paste adjustments between photos (⌘C, ⌘V); ⇧⌘V also pastes crop and straightening. ⌘Z and ⇧⌘Z undo and redo edits to the photo.
 
 The panel also has the decoder's own controls:
 
-- **Light**: local tone map and highlight recovery.
-- **Detail**: color noise reduction, and under **More detail**, detail, moiré reduction and despeckle.
-- **RAW options**: lens correction and gamut mapping.
+- **Lens**: lens correction, dimmed with a note when the photo has no lens profile.
+- **Advanced**: highlight recovery and gamut mapping, both normally best left on.
+- Local tone map, color noise, detail, moiré reduction and despeckle appear only when Apple's decoder supports them for the photo.
 
-These start at the decoder's default for each photo. Controls that Apple's RAW 9 decoder does not support for a photo are dimmed with a note, for example "Unavailable with RAW 9" or "Automatic with RAW 9".
+These start at the decoder's default for each photo. Saturation, vibrance and contrast are applied after the decoder.
 
 **Edited / Unedited**: press `\` or click the eye button in the bottom bar to compare your adjustments with the unedited RAW 9 image. Crop and straightening stay in place so both views line up. Moving a slider or opening another photo returns to the edited view.
 
-- Exposure spans −5 to +5 stops. Noise reduction and detail contrast use the decoder's range around each photo's default. Sharpness, local tone map, color noise, detail, moiré reduction and despeckle run from 0 to 1. Contrast and saturation run from 0 to 2 (neutral at 1); vibrance from −1 to +1 (neutral at 0).
+- Exposure spans −5 to +5 stops. Noise reduction, sharpness, detail contrast, local tone map, color noise, detail, moiré reduction and despeckle run from 0 to 1. Saturation runs from 0 to 2 (neutral at 1); contrast and vibrance from −1 to +1 (neutral at 0).
 - Previews render at your display's resolution; zooming in renders at full resolution. **Settings › Images** chooses 8-bit or 16-bit previews.
 - Adjustments are saved automatically next to the original as `<original filename>.rawcull-raw9.json`. The RAW file itself never changes.
 - **Export** writes any format ImageIO supports on your Mac, plus 10-bit HEIF and OpenEXR, always at full resolution. Exports keep EXIF, camera, lens and GPS data where the format allows, update dimensions and orientation, and leave out proprietary MakerNotes. Exports run in a queue and keep going when you move to another photo or close zoom.
@@ -305,6 +310,9 @@ Results are saved in RawBrowse's cache, so a checked folder shows its marks agai
 | Zoom | A | Autofocus point |
 | Zoom | S | Subject outline from Find Sharpest |
 | Zoom (RAW 9) | `\` | Edited / unedited |
+| Zoom (RAW 9) | ⌘C / ⌘V | Copy / paste adjustments |
+| Zoom (RAW 9) | ⇧⌘V | Paste with crop and straightening |
+| Zoom (RAW 9) | ⌘Z / ⇧⌘Z | Undo / redo an edit |
 | Zoom | + / − | Zoom in / out |
 | Zoom | Space, Esc | Close zoom |
 

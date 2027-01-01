@@ -30,6 +30,8 @@ struct KeyboardShortcutsView: View {
                 ("Camera JPG / RAW", "J R"),
                 ("Unedited RAW", "\\"),
                 ("Copy / paste RAW 9 settings", "⌘C ⌘V"),
+                ("Paste with crop", "⇧⌘V"),
+                ("Undo / redo RAW 9 edit", "⌘Z ⇧⌘Z"),
                 ("Close", "Esc"),
             ]),
             Section(title: "Overlays", rows: [

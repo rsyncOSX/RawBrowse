@@ -153,11 +153,52 @@ struct RAW9SidecarStoreTests {
         #expect(pixel(RAW9Adjustments(overallContrast: 1.8)) != pixel(RAW9Adjustments()))
     }
 
+    @Test(arguments: [-1.0, -0.5, 0.5, 1])
+    func `contrast curve keeps black, middle gray and white and never falls`(amount: Double) {
+        #expect(RAW9ContrastCurve.value(0, amount: amount) == 0)
+        #expect(abs(RAW9ContrastCurve.value(0.5, amount: amount) - 0.5) < 1e-9)
+        #expect(abs(RAW9ContrastCurve.value(1, amount: amount) - 1) < 1e-9)
+        let values = (0 ... 255).map { RAW9ContrastCurve.value(Double($0) / 255, amount: amount) }
+        #expect(zip(values, values.dropFirst()).allSatisfy { $0 < $1 })
+    }
+
+    @Test(arguments: [30, 62, 128, 200])
+    func `contrast renders the curve without crushing dark tones`(gray: Int) throws {
+        let sRGB = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let level = Double(gray) / 255
+        let color = try #require(CIColor(red: level, green: level, blue: level, colorSpace: sRGB))
+        let input = CIImage(color: color).cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1))
+        for amount in [-1.0, 0.2, 1] {
+            let output = RAW9PreviewRenderer.applyColorAdjustments(to: input, adjustments: RAW9Adjustments(toneContrast: amount))
+            var bytes = [UInt8](repeating: 0, count: 4)
+            CIContext().render(output, toBitmap: &bytes, rowBytes: 4, bounds: input.extent, format: .RGBA8, colorSpace: sRGB)
+            #expect(abs(Double(bytes[0]) - RAW9ContrastCurve.value(level, amount: amount) * 255) <= 2)
+            #expect(bytes[0] > 0)
+        }
+    }
+
+    @Test func `contrast from an earlier version keeps its value and look`() async throws {
+        let raw = try temporaryRAW()
+        defer { try? FileManager.default.removeItem(at: raw.deletingLastPathComponent()) }
+        let contents = #"{"version":1,"adjustments":{"exposure":0,"noiseReduction":0,"sharpness":0,"contrast":0,"overallContrast":1.2,"despeckle":0.3}}"#
+        try Data(contents.utf8).write(to: RAW9SidecarStore.sidecarURL(for: raw))
+        let store = RAW9SidecarStore()
+        var adjustments = try #require(try await store.load(for: raw))
+        #expect(adjustments.overallContrast == 1.2)
+        #expect(adjustments.toneContrast == nil)
+        // Values of controls that are no longer shown survive another edit.
+        adjustments.exposure = 1
+        try await store.save(adjustments, for: raw)
+        let saved = try #require(try await store.load(for: raw))
+        #expect(saved.overallContrast == 1.2)
+        #expect(saved.despeckle == 0.3)
+    }
+
     @Test func `new color controls round trip and legacy values stay neutral`() async throws {
         let raw = try temporaryRAW()
         defer { try? FileManager.default.removeItem(at: raw.deletingLastPathComponent()) }
         let store = RAW9SidecarStore()
-        let adjustments = RAW9Adjustments(exposure: 5, overallContrast: 1.6, saturation: 1.8, vibrance: -0.4)
+        let adjustments = RAW9Adjustments(exposure: 5, overallContrast: 1.6, saturation: 1.8, vibrance: -0.4, toneContrast: 0.4)
         try await store.save(adjustments, for: raw)
         #expect(try await store.load(for: raw) == adjustments)
         let legacy = try JSONDecoder().decode(RAW9Adjustments.self, from: Data(
@@ -240,6 +281,7 @@ struct RAW9SidecarStoreTests {
     }
 
     @Test(arguments: [
+        RAW9Adjustments(toneContrast: 1.1), RAW9Adjustments(toneContrast: .nan),
         RAW9Adjustments(overallContrast: 2.1), RAW9Adjustments(saturation: -0.1),
         RAW9Adjustments(vibrance: .infinity), RAW9Adjustments(vibrance: 1.1),
         RAW9Adjustments(exposure: 5.1),

@@ -487,6 +487,11 @@ struct BrowserZoomOverlayView: View {
 
     private func adjustmentEditingChanged(_ editing: Bool) {
         isEditingRAWAdjustment = editing
+        if editing {
+            raw9.beginEditGroup()
+        } else {
+            raw9.endEditGroup()
+        }
         adjustmentRefreshTask?.cancel()
         isRAWAdjustmentRefreshPending = false
         if !editing {
@@ -507,7 +512,9 @@ struct BrowserZoomOverlayView: View {
             HStack {
                 if !isRAWPanelCollapsed {
                     Text("RAW 9").font(.headline)
+                    ObservationScope { rawBusyIndicator }
                     Spacer()
+                    ObservationScope { rawUndoButtons }
                 }
                 Button { isRAWPanelCollapsed.toggle() } label: {
                     Image(systemName: isRAWPanelCollapsed ? "sidebar.right" : "chevron.right")
@@ -535,6 +542,28 @@ struct BrowserZoomOverlayView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .buttonStyle(.borderless)
         .padding(8)
+    }
+
+    private var rawBusyIndicator: some View {
+        ProgressView()
+            .controlSize(.mini)
+            .frame(width: 16, height: 16)
+            .opacity(isRAW9ControlBusy ? 1 : 0)
+            .accessibilityLabel("Applying RAW 9 changes")
+            .accessibilityHidden(!isRAW9ControlBusy)
+    }
+
+    private var rawUndoButtons: some View {
+        HStack(spacing: 8) {
+            Button("Undo", systemImage: "arrow.uturn.backward") { raw9.undo() }
+                .help("Undo the last edit to this photo (⌘Z)")
+                .disabled(!raw9.canUndo)
+            Button("Redo", systemImage: "arrow.uturn.forward") { raw9.redo() }
+                .help("Redo (⇧⌘Z)")
+                .disabled(!raw9.canRedo)
+        }
+        .labelStyle(.iconOnly)
+        .controlSize(.small)
     }
 
     private var rawEditingActions: some View {
@@ -587,21 +616,20 @@ struct BrowserZoomOverlayView: View {
             }
             .help("Reset adjustments")
             .disabled(raw9.raw9Adjustments == RAW9Adjustments())
-            ProgressView()
-                .controlSize(.mini)
-                .frame(width: 16, height: 16)
-                .opacity(isRAW9ControlBusy ? 1 : 0)
-                .accessibilityLabel("Applying RAW 9 changes")
-                .accessibilityHidden(!isRAW9ControlBusy)
             Button { raw9.copyRAW9Adjustments() } label: {
                 Label("Copy adjustments", systemImage: "doc.on.doc")
             }
             .help("Copy adjustments")
-            Button { zoom.pasteRAW9Adjustments() } label: {
+            Menu {
+                Button("Paste Adjustments  (⌘V)") { zoom.pasteRAW9Adjustments() }
+                Button("Paste with Crop and Straightening  (⇧⌘V)") { zoom.pasteRAW9Adjustments(includingCrop: true) }
+            } label: {
                 Label("Paste adjustments", systemImage: "doc.on.clipboard")
+            } primaryAction: {
+                zoom.pasteRAW9Adjustments()
             }
             .disabled(raw9.copiedRAW9Adjustments == nil)
-            .help("Paste adjustments")
+            .help("Paste adjustments and keep this photo’s crop. The menu also pastes the crop.")
         }
         .labelStyle(.iconOnly)
         .controlSize(.small)
@@ -1042,6 +1070,24 @@ struct BrowserZoomOverlayView: View {
 
                 case "v" where raw9.copiedRAW9Adjustments != nil:
                     zoom.pasteRAW9Adjustments()
+                    return nil
+
+                case "z" where zoom.useDevelopedRAW && raw9.canUndo:
+                    raw9.undo()
+                    return nil
+
+                default:
+                    return event
+                }
+            }
+            if modifiers == [.command, .shift], supportsRAW9 {
+                switch event.charactersIgnoringModifiers?.lowercased() {
+                case "v" where raw9.copiedRAW9Adjustments != nil:
+                    zoom.pasteRAW9Adjustments(includingCrop: true)
+                    return nil
+
+                case "z" where zoom.useDevelopedRAW && raw9.canRedo:
+                    raw9.redo()
                     return nil
 
                 default:
