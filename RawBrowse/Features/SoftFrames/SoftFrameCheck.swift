@@ -55,6 +55,8 @@ final class SoftFrameCheck {
     /// The marks of every checked photo.
     private(set) var marks: [UUID: SoftFrameMarks] = [:]
     private(set) var frames: [UUID: SoftFrame] = [:]
+    /// True when any photo has marks. Kept apart from `marks`, so the toolbar is not rebuilt for each measured photo.
+    private(set) var hasMarks = false
     private(set) var folder: URL?
     private(set) var files: [SoftFrameFile] = []
 
@@ -359,6 +361,9 @@ final class SoftFrameCheck {
         }
         self.frames = frames
         self.marks = marks
+        if hasMarks == marks.isEmpty {
+            hasMarks = !marks.isEmpty
+        }
     }
 
     private static let missingModelMessage = String(

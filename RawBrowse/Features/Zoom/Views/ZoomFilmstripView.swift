@@ -6,7 +6,6 @@ import SwiftUI
 struct ZoomFilmstripView: View {
     @Environment(SelectionModel.self) private var selection
     @Environment(FileBrowserViewModel.self) private var viewModel
-    @Environment(SoftFrameCheck.self) private var softFrames
 
     var body: some View {
         VStack(spacing: 4) {
@@ -41,8 +40,9 @@ struct ZoomFilmstripView: View {
                 }
             }
             .frame(height: ZoomFilmstripCell.size + 4)
+            // One height for every photo and selection, so the row and the image stay put.
             ObservationScope { caption }
-            ObservationScope { evidence }
+                .frame(height: 16)
         }
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity)
@@ -53,29 +53,6 @@ struct ZoomFilmstripView: View {
         // Unwrapped: an optional ID matches no thumbnail, and the row stays put.
         guard let id = selection.selectedFileID else { return }
         proxy.scrollTo(id, anchor: .center)
-    }
-
-    /// What the soft-frame check says about the image on screen.
-    @ViewBuilder
-    private var evidence: some View {
-        if let id = selection.selectedFile?.id, let frame = softFrames.frames[id] {
-            HStack(spacing: 12) {
-                Label(frame.evidence, systemImage: frame.label == .possiblySoft ? "circle.dotted" : "checkmark.circle")
-                    .help(frame.evidenceHelp)
-                if let focus = frame.focus {
-                    Label(focus, systemImage: frame.landing == .offSubject ? "scope" : "viewfinder")
-                        .help(SoftFrame.focusHelp)
-                }
-                if !softFrames.marks.isEmpty {
-                    SoftFrameHighlightMenu()
-                        .controlSize(.small)
-                }
-            }
-            .font(.caption)
-            .lineLimit(1)
-            .foregroundStyle(.white.opacity(frame.label == .possiblySoft || frame.landing == .offSubject ? 0.95 : 0.65))
-            .padding(.horizontal, 12)
-        }
     }
 
     @ViewBuilder
@@ -155,7 +132,7 @@ private struct ZoomFilmstripCell: View {
         .onDisappear { presentation.invalidate() }
     }
 
-    /// The cells are small, so the marks are symbols; the line below names them.
+    /// The cells are small, so the marks are symbols; their help names them.
     @ViewBuilder
     private var badges: some View {
         if let marks = softFrames.marks[file.id] {

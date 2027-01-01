@@ -131,9 +131,6 @@ struct BrowserGridView: View {
                             Text("\(selection.selectedFileIDs.count) selected")
                         }
                         Spacer()
-                        if !softFrames.marks.isEmpty, !clip.isShowingSemanticResults {
-                            SoftFrameHighlightMenu()
-                        }
                         if clip.isShowingSemanticResults {
                             Button("Back to Folder", systemImage: "arrow.uturn.backward") {
                                 clip.clearSemanticSearchResults()

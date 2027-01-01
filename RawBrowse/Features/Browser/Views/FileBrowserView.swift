@@ -16,6 +16,8 @@ struct FileBrowserView: View {
 
     @Environment(CompareModel.self) private var compare
 
+    @Environment(SoftFrameCheck.self) private var softFrames
+
     @Environment(BrowserPresentationState.self) private var presentation
 
     @Environment(FileBrowserViewModel.self) private var viewModel
@@ -201,6 +203,12 @@ struct FileBrowserView: View {
                     ProgressView().controlSize(.small)
                 }
             }
+        }
+        // Last, next to the search field, so items that come and go do not move them.
+        // Shown for the whole folder, not per photo.
+        if softFrames.hasMarks, !clip.isShowingSemanticResults {
+            ToolbarItem { SoftFrameStatusView() }
+            ToolbarItem { SoftFrameHighlightMenu() }
         }
     }
 

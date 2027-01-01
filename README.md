@@ -15,6 +15,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 ## Contents
 
+- [What's new in 1.3.6](#whats-new-in-136)
 - [What's new in 1.3.5](#whats-new-in-135)
 - [What's new in 1.3.4](#whats-new-in-134)
 - [What's new in 1.3.3](#whats-new-in-133)
@@ -36,6 +37,10 @@ RawBrowse never changes your original photos and never uploads them.
 - [Documentation](#documentation)
 - [Swift package dependencies](#swift-package-dependencies)
 - [Project layout](#project-layout)
+
+## What's new in 1.3.6
+
+- **Soft-frame status in the toolbar**: what the check says about the selected photo, and **Highlight**, moved from the bottom bars to the toolbar. The toolbar and the thumbnail row no longer shift from photo to photo.
 
 ## What's new in 1.3.5
 
@@ -265,7 +270,7 @@ The marks:
 - **No subject**: no bird or animal was found;
 - **Off subject**: the camera's focus point landed beside the subject.
 
-A thumbnail has room for one mark. **Highlight** below the grid colors one kind yellow and shows it on every photo that has it. Press V for the next possibly soft photo. In zoom, a line below the thumbnail row says how the head was judged and where focus landed.
+A thumbnail has room for one mark. **Highlight** in the toolbar colors one kind yellow and shows it on every photo that has it. Press V for the next possibly soft photo. Next to it, the toolbar says how the selected photo's head was judged and where focus landed, in the grid and in zoom.
 
 Results are saved in RawBrowse's cache, so a checked folder shows its marks again until a photo or the model changes. They are not shared with RawCull, which checks bursts instead.
 

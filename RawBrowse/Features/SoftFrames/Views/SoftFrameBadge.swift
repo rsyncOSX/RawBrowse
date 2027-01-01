@@ -44,8 +44,10 @@ struct SoftFrameHighlightMenu: View {
                 .disabled(check.highlightedMark == nil)
         } label: {
             Label(check.highlightedMark?.title ?? String(localized: "Highlight"), systemImage: "highlighter")
+                .labelStyle(.titleAndIcon)
         }
-        .fixedSize()
+        // Fixed, so choosing another mark does not move the toolbar.
+        .frame(width: 140)
         .help("Color one kind of mark on the thumbnails.")
         .accessibilityValue(check.highlightedMark?.title ?? "")
     }
