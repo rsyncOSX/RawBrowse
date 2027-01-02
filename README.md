@@ -24,6 +24,7 @@ RawBrowse never changes your original photos and never uploads them.
 
 - [Getting started](https://rsyncosx.github.io/RawBrowse/#getting-started)
 - [User guide](https://rsyncosx.github.io/RawBrowse/guide/): [browsing and viewing](https://rsyncosx.github.io/RawBrowse/guide/browsing.html), [RAW 9 editing and export](https://rsyncosx.github.io/RawBrowse/guide/raw-9.html), [AI features](https://rsyncosx.github.io/RawBrowse/guide/ai.html), [keyboard shortcuts](https://rsyncosx.github.io/RawBrowse/guide/shortcuts.html)
+- [Screenshots](https://rsyncosx.github.io/RawBrowse/screenshots.html)
 - [What's new](https://rsyncosx.github.io/RawBrowse/whats-new.html)
 - [Privacy](https://rsyncosx.github.io/RawBrowse/privacy.html): privacy policy, sandbox and where data is stored
 - [Developers](https://rsyncosx.github.io/RawBrowse/developers.html): building, dependencies and project layout
