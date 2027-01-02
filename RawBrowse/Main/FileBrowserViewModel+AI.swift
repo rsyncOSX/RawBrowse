@@ -20,7 +20,7 @@ extension FileBrowserViewModel {
     /// Ranks the indexed folder by similarity to `file`, or to the focused image.
     func findSimilar(to file: BrowserFileItem? = nil) {
         if let file {
-            selection.selectedFileID = file.id
+            selection.makeCurrent(file)
         }
         guard let anchor = selection.selectedFile else { return }
         if let reason = clip.searchUnavailableReason {

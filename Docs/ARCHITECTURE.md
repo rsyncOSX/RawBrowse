@@ -401,7 +401,7 @@ flowchart TD
     F --> G["discoverFolders + discoverSupportedFiles<br/>(in parallel, off the main actor)"]
     G --> H["childrenDiscovered → CatalogStore"]
     G --> I["files published"]
-    I --> J["SelectionModel.replaceDisplayedFiles<br/>(first file selected)"]
+    I --> J["SelectionModel.replaceDisplayedFiles<br/>(nothing selected)"]
     J --> K["BrowserGridView (LazyVGrid)"]
     K --> L["BrowserThumbnailCell per visible file"]
     L --> M["ThumbnailPresentationModel.load"]
@@ -467,7 +467,7 @@ Disk caches use `DiskCachePolicy`: it records each file's size, uses the file's 
 
 ### 10.1 Selection
 
-`SelectionModel` holds `displayedFiles`, the primary `selectedFileID` and the multi-selection `selectedFileIDs`, with an anchor for Shift-click ranges. `replaceDisplayedFiles(_:selectFirst:)` keeps the selection where possible when the list changes. Keyboard navigation in the grid and in Zoom goes through `FileBrowserViewModel.navigateSelection(by:)`.
+`SelectionModel` holds `displayedFiles`, the primary `selectedFileID` and the multi-selection `selectedFileIDs`, with an anchor for Shift-click ranges. `replaceDisplayedFiles(_:selectFirst:)` keeps the selection where possible when the list changes. Opening a folder selects nothing; search results start at the best match. `makeCurrent(_:)` selects a photo that is opened from outside the selection, so the current photo is always a selected one and Close-ups follow it. Keyboard navigation in the grid and in Zoom goes through `FileBrowserViewModel.navigateSelection(by:)`.
 
 `ReviewKeyboardScope` limits keyboard shortcuts to the window they belong to, and lets text fields and sheets receive their own keys.
 

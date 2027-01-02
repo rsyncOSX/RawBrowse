@@ -60,6 +60,16 @@ final class SelectionModel {
         selectionAnchorFileID = file.id
     }
 
+    /// Makes `file` the current photo. A photo outside the selection replaces it,
+    /// so the current photo is always one of the selected ones.
+    func makeCurrent(_ file: BrowserFileItem) {
+        if selectedFileIDs.contains(file.id) {
+            selectedFileID = file.id
+        } else {
+            selectOnlyFile(file)
+        }
+    }
+
     func toggleFileSelection(_ file: BrowserFileItem) {
         if selectedFileIDs.contains(file.id) {
             selectedFileIDs.remove(file.id)

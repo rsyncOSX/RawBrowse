@@ -36,8 +36,6 @@ final class FileBrowserViewModel {
     @ObservationIgnored private let refreshRunner = LatestTaskRunner()
     /// What the grid showed before the folder's files last changed.
     @ObservationIgnored private var shownBeforeChange: (files: [BrowserFileItem], selectedID: BrowserFileItem.ID?) = ([], nil)
-    /// The photo selected by opening a folder rather than by the user.
-    @ObservationIgnored var automaticSelectionID: BrowserFileItem.ID?
     /// Why another app could not open a photo.
     var externalOpenError: String?
     @ObservationIgnored private var workspaceTask: Task<Void, Never>?
@@ -75,7 +73,11 @@ final class FileBrowserViewModel {
         zoom = ZoomModel(settings: settings, raw9: raw9)
         selection = SelectionModel()
         sidebar = SidebarPresentationModel(catalog: catalog)
-        clip.displayedFilesChanged = { [weak self] in self?.updateDisplayedFiles(selectFirst: true) }
+        clip.displayedFilesChanged = { [weak self] in
+            guard let self else { return }
+            // Search results start at the best match; a folder starts with nothing selected.
+            updateDisplayedFiles(selectFirst: clip.semanticSearchActive)
+        }
         contents.filesChanged = { [weak self] in
             guard let self else { return }
             shownBeforeChange = (selection.displayedFiles, selection.selectedFileID)
@@ -84,16 +86,11 @@ final class FileBrowserViewModel {
         contents.scanFinished = { [weak self] in
             guard let self else { return }
             openSoftFrames()
-            updateDisplayedFiles(selectFirst: true)
-            automaticSelectionID = clip.semanticSearchActive ? nil : selection.selectedFileID
+            updateDisplayedFiles()
             loadMetadata()
         }
         arrangement.changed = { [weak self] in self?.rearrange() }
-        metadata.finished = { [weak self] in
-            self?.rearrange()
-            // From here on the selection is the user's, even if it did not change.
-            self?.automaticSelectionID = nil
-        }
+        metadata.finished = { [weak self] in self?.rearrange() }
         contents.childrenDiscovered = { [weak catalog] folder, children in
             catalog?.setLoadedChildren(children, for: folder)
         }
@@ -344,7 +341,7 @@ final class FileBrowserViewModel {
                   showFocusPointOnOpen: Bool = false, preserveViewport: Bool = false)
     {
         if let file {
-            selection.selectedFileID = file.id
+            selection.makeCurrent(file)
         }
         guard let selectedFile = selection.selectedFile else { return }
         zoom.openZoom(for: selectedFile, initialZoomMode: initialZoomMode,

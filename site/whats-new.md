@@ -12,6 +12,11 @@ nav_order: 3
 - TOC
 {:toc}
 
+## Version 1.3.7
+
+- **Close-ups follows the photo you open**: double-clicking a photo now also selects it, so Close-ups shows that photo instead of the one selected before. The same goes for **Find Similar Images** in the right-click menu.
+- **Folders open with nothing selected**: RawBrowse no longer selects the first photo when you open a folder or go back from search results. Click a photo, or press an arrow key to start at the first one.
+
 ## Version 1.3.6
 
 - **Soft-frame status in the toolbar**: what the check says about the selected photo, and **Highlight**, moved from the bottom bars to the toolbar. The toolbar and the thumbnail row no longer shift from photo to photo.

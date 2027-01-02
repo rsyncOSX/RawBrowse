@@ -76,7 +76,10 @@ struct BrowserArrangementTests {
         let model = FileBrowserViewModel(settings: SettingsModel(initialValues: BrowserSettings(), save: { _ in }), catalog: catalog)
         model.selectFolder(BrowserFolderItem(url: root))
         try await wait { model.metadata.completedFolder == root }
-        #expect(model.selection.selectedFile?.name == "a.arw")
+        // Opening a folder selects nothing, and reading its metadata doesn't either.
+        #expect(model.selection.selectedFile == nil)
+        #expect(model.selection.selectedFileIDs.isEmpty)
+        try model.selection.selectOnlyFile(#require(model.selection.displayedFiles.first))
 
         model.arrangement.minimumRating = 3
         #expect(model.selection.displayedFiles.map(\.name) == ["b.arw"])

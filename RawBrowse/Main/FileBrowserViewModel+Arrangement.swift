@@ -31,20 +31,13 @@ extension FileBrowserViewModel {
     }
 
     /// Applies a new order, filter or rating, keeping the selection if it is
-    /// still shown. A photo the app itself selected gives way to the new first one.
+    /// still shown.
     func rearrange() {
         guard !clip.semanticSearchActive else { return }
-        let isAutomatic = automaticSelectionID != nil && selection.selectedFileIDs == Set([automaticSelectionID].compactMap(\.self))
-            && !zoom.presentation.zoomOverlayVisible
-        if isAutomatic {
-            updateDisplayedFiles(selectFirst: true)
-            automaticSelectionID = selection.selectedFileID
-        } else {
-            let previous = selection.displayedFiles
-            let selected = selection.selectedFileID
-            updateDisplayedFiles()
-            reconcileSelection(previousFiles: previous, selectedID: selected)
-        }
+        let previous = selection.displayedFiles
+        let selected = selection.selectedFileID
+        updateDisplayedFiles()
+        reconcileSelection(previousFiles: previous, selectedID: selected)
     }
 
     /// When the selected photo was deleted or filtered out, selects the nearest
@@ -65,8 +58,6 @@ extension FileBrowserViewModel {
                     selection.selectOnlyFile(next)
                 }
             }
-        } else if selection.selectedFile == nil, previousFiles.isEmpty, let first = selection.displayedFiles.first {
-            selection.selectOnlyFile(first)
         }
     }
 

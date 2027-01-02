@@ -22,7 +22,7 @@ struct BrowserTransitionTests {
     }
 
     @Test
-    func `Clearing search restores the first folder file`() {
+    func `Clearing search shows the folder with nothing selected`() {
         let model = FileBrowserViewModel()
         let file = BrowserFileItem(url: URL(filePath: "/tmp/folder-photo.jpg"))
         model.contents.files = [file]
@@ -30,8 +30,9 @@ struct BrowserTransitionTests {
         model.clip.semanticSearchQuery = "birds"
         model.clip.similaritySearchAnchorName = "anchor"
         model.clip.clearSemanticSearchResults(keepingQuery: true)
-        #expect(model.selection.selectedFileID == file.id)
-        #expect(model.selection.selectedFileIDs == [file.id])
+        #expect(model.selection.displayedFiles == [file])
+        #expect(model.selection.selectedFileID == nil)
+        #expect(model.selection.selectedFileIDs.isEmpty)
         #expect(!model.clip.semanticSearchActive)
         #expect(model.clip.similaritySearchAnchorName == nil)
         #expect(model.clip.semanticSearchQuery == "birds")
@@ -63,6 +64,29 @@ struct BrowserTransitionTests {
         // The arrow keys continue from the chosen image.
         model.navigateSelection(by: 1)
         #expect(model.selection.selectedFileID == files[4].id)
+        model.zoom.closeZoom()
+    }
+
+    /// Close-ups, Copy and Find Sharpest follow the selection, so it has to
+    /// include the photo Zoom shows.
+    @Test
+    func `Opening a photo outside the selection selects it`() {
+        let model = FileBrowserViewModel()
+        let files = (0 ..< 3).map { BrowserFileItem(url: URL(filePath: "/tmp/open-\($0).jpg")) }
+        model.contents.files = files
+        model.openZoom(for: files[0])
+        model.zoom.closeZoom()
+        model.openZoom(for: files[2])
+        #expect(model.zoom.file == files[2])
+        #expect(model.selection.selectedFile == files[2])
+        #expect(model.selection.selectedFiles == [files[2]])
+        model.zoom.closeZoom()
+
+        // Opening one of several selected photos keeps the others.
+        model.selection.extendFileSelection(to: files[1])
+        model.openZoom(for: files[2])
+        #expect(model.selection.selectedFile == files[2])
+        #expect(model.selection.selectedFiles == [files[1], files[2]])
         model.zoom.closeZoom()
     }
 
