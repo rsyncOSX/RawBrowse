@@ -76,11 +76,11 @@ Packages are pinned to exact versions in the Xcode project. Resolved revisions a
 
 | Package | Version | Used for |
 |---|---:|---|
-| [RawParserKit](https://github.com/rsyncOSX/RawParserKit) | 1.3.4 | RAW formats, thumbnails, embedded previews, metadata and focus points |
-| [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) | 3.1.0 | Core AI CLIP and SAM 3, embeddings, subject masks and workflow contracts |
+| [RawParserKit](https://github.com/rsyncOSX/RawParserKit) | 1.3.5 | RAW formats, thumbnails, embedded previews, metadata and focus points |
+| [PhotoAIKit](https://github.com/rsyncOSX/PhotoAIKit) | 3.1.1 | Core AI CLIP and SAM 3, embeddings, subject masks and workflow contracts |
 | [PhotoAnalysisKit](https://github.com/rsyncOSX/PhotoAnalysisKit) | 1.4.4 | Sharpness measurement for Find Sharpest; face evidence for eye state |
 | [PhotoEvidenceKit](https://github.com/rsyncOSX/PhotoEvidenceKit) | 1.1.7 | Close-ups, detected faces and animal landmarks |
-| [RawCullCore](https://github.com/rsyncOSX/RawCullCore) | 1.1.5 | Luminance histogram |
+| [RawCullCore](https://github.com/rsyncOSX/RawCullCore) | 1.1.6 | Luminance histogram |
 
 These packages are pulled in indirectly through PhotoAIKit:
 
