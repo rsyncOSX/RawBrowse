@@ -6,7 +6,7 @@
 | [Performance/](Performance/README.md) | The October 2026 performance investigation: plan, reports and raw measurements. |
 | [Archive/](#archive) | Design notes for work that is finished. Kept for history; the architecture document describes the current design. |
 
-User-facing documentation is in the [project README](../README.md). Instructions for publishing AI models are in [ModelAssets/README.md](../ModelAssets/README.md).
+User-facing documentation is in [site](../site/index.md), published at <https://rsyncosx.github.io/RawBrowse/>. Instructions for publishing AI models are in [ModelAssets/README.md](../ModelAssets/README.md).
 
 ## Performance reports
 

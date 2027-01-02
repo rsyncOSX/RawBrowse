@@ -1,0 +1,32 @@
+title: RawBrowse
+description: A fast, private photo browser for macOS
+url: https://rsyncosx.github.io
+baseurl: /RawBrowse
+
+theme: just-the-docs
+logo: /assets/icon.png
+favicon_ico_path: /assets/icon.png
+
+plugins:
+  - jekyll-relative-links # links between .md files work both on the site and on GitHub
+
+search_enabled: true
+heading_anchors: true
+
+aux_links:
+  GitHub:
+    - https://github.com/rsyncOSX/RawBrowse
+
+gh_edit_link: true
+gh_edit_link_text: Edit this page on GitHub
+gh_edit_repository: https://github.com/rsyncOSX/RawBrowse
+gh_edit_branch: main
+gh_edit_source: site
+gh_edit_view_mode: edit
+
+defaults:
+  - scope:
+      path: ""
+      type: pages
+    values:
+      layout: default

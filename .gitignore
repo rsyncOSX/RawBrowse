@@ -72,3 +72,9 @@ fastlane/test_output/
 # Note: Be careful with this - only ignore if it's truly generated
 # info.plist
 .build
+
+# Documentation site (site/)
+site/_site/
+site/.jekyll-cache/
+site/.bundle/
+site/vendor/
