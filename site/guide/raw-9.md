@@ -1,6 +1,6 @@
 ---
 title: RAW 9 editing and export
-nav_order: 2
+nav_order: 3
 parent: User guide
 ---
 

@@ -6,7 +6,7 @@ parent: User guide
 
 # Browsing and viewing
 
-- **Grid**: thumbnails for every supported file in the selected folder. Select with click, ⌘-click and ⇧-click, or the arrow keys. Click outside the thumbnails to clear the selection.
+- **Grid**: thumbnails for every supported file in the selected folder; see [Supported RAW files](raw-files.md). Select with click, ⌘-click and ⇧-click, or the arrow keys. Click outside the thumbnails to clear the selection.
 - **Zoom**: double-click a photo to open it with the zoom controls, press Space to show only the photo in the window, or press Return to show it full screen. Esc closes it. Pan and zoom, move between photos with the arrow keys, and toggle the histogram and EXIF panel (E) or the autofocus point (A), also from the **Overlays** menu below the photo. A row of small thumbnails at the bottom marks the photo on screen and shows its name and position; scroll it and click a thumbnail to jump to that photo. Press H to hide everything but the photo, or to bring the controls back. The controls fade when the pointer rests; move it to bring them back.
 - **Clipping warnings**: markers in the histogram's top corners light up when shadows (blue, left) or highlights (red, right) are clipped, and show the share of clipped pixels. A highlight counts as clipped when any color channel is at full white; a shadow when all channels are black. Clipping below 0.05 % of the image, such as a catchlight, is ignored.
 - **Metadata**: camera, lens, exposure, ISO, dimensions and focus point.

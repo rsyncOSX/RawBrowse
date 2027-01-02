@@ -39,7 +39,7 @@ There is no "open folder" step: everything starts from the sidebar.
 
 ## Next steps
 
-- [User guide](guide/index.md): browsing, RAW 9 editing, AI features and keyboard shortcuts.
+- [User guide](guide/index.md): browsing, [supported RAW files](guide/raw-files.md), RAW 9 editing, AI features and keyboard shortcuts.
 - [Screenshots](screenshots.md): what RawBrowse looks like.
 - [What's new](whats-new.md): the changes in each version.
 - [Privacy](privacy.md): the privacy policy, the sandbox and where data is stored.

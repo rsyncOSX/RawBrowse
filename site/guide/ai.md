@@ -1,6 +1,6 @@
 ---
 title: AI features
-nav_order: 3
+nav_order: 4
 parent: User guide
 ---
 
@@ -44,7 +44,7 @@ Each folder is covered by one index. If you index a folder whose subfolders alre
 
 **Settings › CLIP Indexes** lists every index in the folders loaded in the sidebar and can check, update or rebuild any of them. The search result limit (10–500, default 50) is in **Settings › AI Models**.
 
-CLIP indexing currently covers JPEG, PNG, HEIC/HEIF, TIFF and Sony ARW, which is fewer formats than the browser shows.
+CLIP indexing currently covers JPEG, PNG, HEIC/HEIF, TIFF and Sony ARW, which is fewer formats than the browser shows. See [Supported RAW files](raw-files.md).
 
 ## Find Sharpest
 
